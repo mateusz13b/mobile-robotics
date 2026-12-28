@@ -57,7 +57,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'gate', default_value='true', description='Whether the safety gate guards the robot'),
         DeclareLaunchArgument(
-            'driver', default_value='keyboard', choices=['keyboard', 'wall'],
+            'driver', default_value='keyboard', choices=['keyboard', 'wall', 'gap'],
             description='Who drives: wasd_teleop from another terminal or an autopilot'),
         DeclareLaunchArgument(
             'max_speed', default_value='3.0', description='Top speed of the autopilot in m/s'),
@@ -83,13 +83,13 @@ def generate_launch_description():
             package='racer_nodes', executable='safety_gate', output='screen',
             condition=IfCondition(LaunchConfiguration('gate')),
             parameters=[{'use_sim_time': True}]),
-        Node(
-            package='racer_nodes', executable='wall_follower', output='screen',
-            condition=LaunchConfigurationEquals('driver', 'wall'),
+        *[Node(
+            package='racer_nodes', executable=f'{driver}_follower', output='screen',
+            condition=LaunchConfigurationEquals('driver', driver),
             parameters=[{
                 'use_sim_time': True,
                 'max_speed': ParameterValue(LaunchConfiguration('max_speed'), value_type=float),
-            }]),
+            }]) for driver in ('wall', 'gap')],
         Node(
             package='rviz2', executable='rviz2', condition=UnlessCondition(headless),
             arguments=['-d', share('racer_sim', 'rviz', 'race.rviz')],

@@ -1,36 +1,13 @@
 // Autopilot that follows a wall: one drive command for every scan.
-#include <algorithm>
-#include <cmath>
-#include <limits>
 #include <memory>
 
 #include "geometry_msgs/msg/twist.hpp"
 #include "racer_core/wall_follower.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "sensor_msgs/msg/laser_scan.hpp"
+#include "scan_message.hpp"
 
 using geometry_msgs::msg::Twist;
 using sensor_msgs::msg::LaserScan;
-
-namespace
-{
-
-// The lidar sits on the robot's turning centre and looks ahead, so its frame serves as the robot's.
-racer_core::Scan from_message(const LaserScan & message)
-{
-  racer_core::Scan scan{message.angle_min, message.angle_increment, {}};
-  scan.ranges.reserve(message.ranges.size());
-  for (const double range : message.ranges) {
-    if (std::isnan(range) || range > message.range_max) {
-      scan.ranges.push_back(std::numeric_limits<double>::infinity());
-    } else {
-      scan.ranges.push_back(std::max(range, static_cast<double>(message.range_min)));
-    }
-  }
-  return scan;
-}
-
-}  // namespace
 
 int main(int argc, char ** argv)
 {

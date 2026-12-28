@@ -28,6 +28,11 @@ add_executable(wall_follower src/wall_follower.cpp)
 target_link_libraries(wall_follower
   racer_core::racer_core rclcpp::rclcpp ${geometry_msgs_TARGETS} ${sensor_msgs_TARGETS})
 
-install(TARGETS safety_gate wall_follower wasd_teleop DESTINATION lib/${PROJECT_NAME})
+add_executable(gap_follower src/gap_follower.cpp)
+target_link_libraries(gap_follower
+  racer_core::racer_core rclcpp::rclcpp tf2::tf2 tf2_geometry_msgs::tf2_geometry_msgs
+  ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${sensor_msgs_TARGETS})
+
+install(TARGETS gap_follower safety_gate wall_follower wasd_teleop DESTINATION lib/${PROJECT_NAME})
 
 ament_package()
