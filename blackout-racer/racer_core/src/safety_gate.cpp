@@ -31,11 +31,12 @@ double SafetyGate::clearance(const Point & point) const
 }
 
 DriveCommand SafetyGate::limit(
-  const DriveCommand & request, const DriveCommand & current,
+  const DriveCommand & request, const DriveCommand & previous, const DriveCommand & current,
   const std::vector<Point> & obstacles) const
 {
   // Only what the robot could reach before stopping matters.
-  const double top_speed = std::max(std::abs(request.linear), std::abs(current.linear));
+  const double top_speed = std::max(
+    {std::abs(request.linear), std::abs(previous.linear), std::abs(current.linear)});
   const double reach = std::hypot(config_.half_length, config_.half_width) + config_.margin +
     top_speed * (config_.latency + config_.period + kStep) +
     top_speed * top_speed / (2.0 * config_.brake);
@@ -53,13 +54,13 @@ DriveCommand SafetyGate::limit(
   for (int level = kSpeedLevels; level > 0; --level) {
     const double scale = static_cast<double>(level) / kSpeedLevels;
     const DriveCommand command{request.linear * scale, request.angular * scale};
-    if (can_stop(command, current, watched)) {return command;}
+    if (can_stop(command, previous, current, watched)) {return command;}
   }
   return {};
 }
 
 bool SafetyGate::can_stop(
-  const DriveCommand & command, const DriveCommand & current,
+  const DriveCommand & command, const DriveCommand & previous, const DriveCommand & current,
   const std::vector<Watched> & obstacles) const
 {
   double v = current.linear;
@@ -73,9 +74,10 @@ bool SafetyGate::can_stop(
       if (v == 0.0 && w == 0.0) {return true;}
       v = approach(v, 0.0, config_.brake * kStep);
       w = approach(w, 0.0, config_.turn_brake * kStep);
-    } else if (t >= config_.latency) {
-      v = approach(v, command.linear, config_.max_accel * kStep);
-      w = approach(w, command.angular, config_.max_turn_accel * kStep);
+    } else {
+      const auto & active = t >= config_.latency ? command : previous;
+      v = approach(v, active.linear, config_.max_accel * kStep);
+      w = approach(w, active.angular, config_.max_turn_accel * kStep);
     }
     x += v * std::cos(heading + 0.5 * w * kStep) * kStep;
     y += v * std::sin(heading + 0.5 * w * kStep) * kStep;

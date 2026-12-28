@@ -62,7 +62,8 @@ private:
         get_logger(), *get_clock(), 2000, "Holding the robot: %s", problem->c_str());
     } else if (now() - request_time_ < rclcpp::Duration::from_seconds(request_timeout_)) {
       command = gate_.limit(
-        request_, {odom_->twist.twist.linear.x, odom_->twist.twist.angular.z}, obstacles_now());
+        request_, sent_, {odom_->twist.twist.linear.x, odom_->twist.twist.angular.z},
+        obstacles_now());
       if (std::abs(command.linear) < std::abs(request_.linear) ||
         std::abs(command.angular) < std::abs(request_.angular))
       {
@@ -75,6 +76,7 @@ private:
     message.linear.x = command.linear;
     message.angular.z = command.angular;
     publisher_->publish(message);
+    sent_ = command;
   }
 
   /// Takes in the newest scan and names whatever is missing to judge a command.
@@ -137,6 +139,7 @@ private:
   double request_timeout_{};
 
   racer_core::DriveCommand request_;
+  racer_core::DriveCommand sent_;
   rclcpp::Time request_time_{0, 0, RCL_ROS_TIME};
   Odometry::ConstSharedPtr odom_;
   LaserScan::ConstSharedPtr new_scan_;

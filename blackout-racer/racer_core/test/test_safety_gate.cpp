@@ -43,7 +43,7 @@ public:
       // The command given now works two steps, 0.04 s, later.
       const DriveCommand active = pending_[0];
       pending_[0] = pending_[1];
-      pending_[1] = gate.limit(request, velocity, points);
+      pending_[1] = gate.limit(request, pending_[0], velocity, points);
       velocity.linear += std::clamp(active.linear - velocity.linear, -0.06, 0.06);
       velocity.angular += std::clamp(active.angular - velocity.angular, -0.24, 0.24);
       top_speed = std::max(top_speed, std::abs(velocity.linear));
@@ -92,7 +92,7 @@ TEST(SafetyGate, MeasuresClearanceFromTheOutline)
 TEST(SafetyGate, DoesNotTouchACommandWhenTheWayIsFree)
 {
   const SafetyGate gate;
-  const auto out = gate.limit({2.0, 1.5}, {2.0, 1.5}, line({-3.0, 4.0}, {3.0, 4.0}));
+  const auto out = gate.limit({2.0, 1.5}, {2.0, 1.5}, {2.0, 1.5}, line({-3.0, 4.0}, {3.0, 4.0}));
   EXPECT_DOUBLE_EQ(out.linear, 2.0);
   EXPECT_DOUBLE_EQ(out.angular, 1.5);
 }
@@ -100,14 +100,14 @@ TEST(SafetyGate, DoesNotTouchACommandWhenTheWayIsFree)
 TEST(SafetyGate, DoesNotSlowDownBesideAParallelWall)
 {
   const SafetyGate gate;
-  const auto out = gate.limit({2.0, 0.0}, {2.0, 0.0}, line({-3.0, 0.27}, {3.0, 0.27}));
+  const auto out = gate.limit({2.0, 0.0}, {2.0, 0.0}, {2.0, 0.0}, line({-3.0, 0.27}, {3.0, 0.27}));
   EXPECT_DOUBLE_EQ(out.linear, 2.0);
 }
 
 TEST(SafetyGate, SlowsDownAlongTheSameCurve)
 {
   const SafetyGate gate;
-  const auto out = gate.limit({1.0, 0.5}, {0.7, 0.35}, line({0.45, -1.0}, {0.45, 1.0}));
+  const auto out = gate.limit({1.0, 0.5}, {0.7, 0.35}, {0.7, 0.35}, line({0.45, -1.0}, {0.45, 1.0}));
   EXPECT_GT(out.linear, 0.0);
   EXPECT_LT(out.linear, 1.0);
   EXPECT_NEAR(out.angular / out.linear, 0.5, 1e-9);
@@ -116,9 +116,9 @@ TEST(SafetyGate, SlowsDownAlongTheSameCurve)
 TEST(SafetyGate, StopsBeforeAWallAtFullSpeed)
 {
   const SafetyGate gate;
-  Robot robot(0.0, 0.0, 0.0, line({5.0, -2.0}, {5.0, 2.0}));
-  robot.drive(gate, {2.0, 0.0}, 8.0);
-  EXPECT_GT(robot.top_speed, 1.9);
+  Robot robot(0.0, 0.0, 0.0, line({7.0, -2.0}, {7.0, 2.0}));
+  robot.drive(gate, {3.0, 0.0}, 8.0);
+  EXPECT_GT(robot.top_speed, 2.9);
   EXPECT_NEAR(robot.velocity.linear, 0.0, 1e-6);
   EXPECT_GT(robot.closest, 0.03);
   EXPECT_LT(robot.closest, 0.15);  // close to the wall, not metres before it
@@ -128,7 +128,7 @@ TEST(SafetyGate, StopsWhenReversing)
 {
   const SafetyGate gate;
   Robot robot(0.0, 0.0, 0.0, line({-4.0, -2.0}, {-4.0, 2.0}));
-  robot.drive(gate, {-2.0, 0.0}, 8.0);
+  robot.drive(gate, {-3.0, 0.0}, 8.0);
   EXPECT_NEAR(robot.velocity.linear, 0.0, 1e-6);
   EXPECT_GT(robot.closest, 0.03);
 }
@@ -146,11 +146,21 @@ TEST(SafetyGate, LetsTheRobotLeaveAWallItIsTooCloseTo)
 {
   const SafetyGate gate;
   const auto wall = line({0.22, -1.0}, {0.22, 1.0});  // 2 cm ahead, inside the margin
-  EXPECT_DOUBLE_EQ(gate.limit({0.5, 0.0}, {}, wall).linear, 0.0);
-  EXPECT_DOUBLE_EQ(gate.limit({-0.5, 0.0}, {}, wall).linear, -0.5);
+  EXPECT_DOUBLE_EQ(gate.limit({0.5, 0.0}, {}, {}, wall).linear, 0.0);
+  EXPECT_DOUBLE_EQ(gate.limit({-0.5, 0.0}, {}, {}, wall).linear, -0.5);
 }
 
-TEST(SafetyGate, SurvivesARandomDriverInASmallRoom)
+TEST(SafetyGate, CountsOnThePreviousCommandStillAtWork)
+{
+  const SafetyGate gate;
+  const auto wall = line({0.60, -1.0}, {0.60, 1.0});
+  const DriveCommand request{1.2, 0.0};
+  const auto steady = gate.limit(request, {1.0, 0.0}, {1.0, 0.0}, wall);
+  const auto speeding_up = gate.limit(request, {3.0, 0.0}, {1.0, 0.0}, wall);
+  EXPECT_LT(speeding_up.linear, steady.linear);
+}
+
+TEST(SafetyGate, SurvivesRandomDriversInASmallRoom)
 {
   const SafetyGate gate;
   std::vector<Point> room;
@@ -159,13 +169,16 @@ TEST(SafetyGate, SurvivesARandomDriverInASmallRoom)
   {
     room.insert(room.end(), wall.begin(), wall.end());
   }
-  std::mt19937 random(7);
-  std::uniform_real_distribution<double> speed(-2.0, 2.0);
-  std::uniform_real_distribution<double> turn(-4.0, 4.0);
-  Robot robot(-1.0, 0.0, 0.3, room);
-  for (int i = 0; i < 200; ++i) {
-    robot.drive(gate, {speed(random), turn(random)}, 0.5);
+  for (int seed = 0; seed < 12; ++seed) {
+    std::mt19937 random(seed);
+    std::uniform_real_distribution<double> speed(-3.0, 3.0);
+    std::uniform_real_distribution<double> turn(-4.0, 4.0);
+    Robot robot(-1.0, 0.0, 0.3, room);
+    for (int i = 0; i < 200; ++i) {
+      const double linear = speed(random);
+      robot.drive(gate, {linear, turn(random)}, 0.5);
+    }
+    EXPECT_GT(robot.top_speed, 0.8) << "driver " << seed;
+    EXPECT_GT(robot.closest, 0.03) << "driver " << seed;
   }
-  EXPECT_GT(robot.top_speed, 0.8);
-  EXPECT_GT(robot.closest, 0.02);
 }
