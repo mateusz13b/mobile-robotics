@@ -1,6 +1,6 @@
 # Blackout Racer
 
-[![ROS 2 Jazzy](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml/badge.svg)](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml)
+[![ROS 2 Jazzy](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml/badge.svg?branch=blackout-racer)](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml?query=branch%3Ablackout-racer)
 
 The lights went out on a race track the robot has never seen. No map, no camera, only a lidar and wheel
 odometry: drive as fast as possible and touch nothing.
@@ -27,13 +27,31 @@ flowchart LR
   gate -- safe speed and turn --> motors[Motors]
 ```
 
+**Contents:** [What it can do](#what-it-can-do) · [Run](#run) · [Results](#results) · [Autopilots](#autopilots) ·
+[Safety gate](#safety-gate) · [How a track is made](#how-a-track-is-made) · [Benchmark](#benchmark) ·
+[Nodes and topics](#nodes-and-topics) · [Test](#test)
+
+## What it can do
+
+| | |
+| --- | --- |
+| **Race by itself** | Finds its way through an unknown track with pillars at up to 3 m/s, without a map |
+| **Get out of trouble** | Backs off, turns on the spot, squeezes through narrow gaps and remembers which way it came from |
+| **Protect the robot** | Slows down or stops any driver, human or autopilot, before a crash, also in reverse and while turning |
+| **Notice missing data** | Stops when the lidar, the odometry or the driver goes silent |
+| **Be driven by hand** | From the keyboard, with the same protection |
+| **Make tracks** | Any number of them, with or without pillars, the same again for the same seed |
+| **Compare drivers** | Two autopilots on the same tracks, in parallel, with a table of results |
+| **Explain failures** | Keeps the last 20 s of every run that went wrong |
+| **Watch it** | Gazebo and RViz with one command, or without windows |
+
 ## Run
 
 Needs Ubuntu 24.04 with ROS 2 Jazzy. In a new workspace:
 
 ```bash
 mkdir -p ~/ros2_ws/src && cd ~/ros2_ws
-git clone https://github.com/mateusz13b/mobile-robotics.git src/mobile-robotics
+git clone -b blackout-racer https://github.com/mateusz13b/mobile-robotics.git src/mobile-robotics
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -y
 colcon build --symlink-install && source install/setup.bash
@@ -159,13 +177,38 @@ stay more than 3 cm away.
 - The robot brakes a little harder than the gate counts on, so in a bend it does not stop exactly where the gate
   expected. The 5 cm cover that; with a wild driver 3 to 4 cm of them are left.
 
-## Tracks
+## How a track is made
+
+Every track is generated from a number, the seed. The same seed gives the same files byte for byte, so a result can
+be repeated by anyone, and there are as many tracks as whole numbers.
+
+![A track in four steps: random points, a rejected curve, the accepted curve, the finished track](docs/track_steps.png)
+
+1. **Points.** 8 to 14 points are placed around a circle, each at a random angle within its share of the circle and at
+   35 to 100% of the radius. About half of the tracks are driven clockwise.
+2. **Curve.** A closed cubic B-spline smooths the points into the centreline, which is scaled to a random length of 30
+   to 60 m. It gets a point every 5 cm, each with its heading and curvature.
+3. **Checks.** A curve is thrown away and drawn anew if
+   - a bend is tighter than half the corridor's width and 0.3 m, so that the inner wall never folds;
+   - it does not have at least two real bends in the direction of the lap and one against it, 30 degrees or more each;
+   - two parts of the corridor come closer than 0.3 m to each other, wall to wall.
+
+   This is strict: on average 25 curves are thrown away for one track (seeds 0 to 299). It still takes only about
+   0.05 s.
+4. **Walls.** The corridor is 1.6 to 2.2 m wide. Straight boxes follow each edge to within 1.5 cm, with as few pieces
+   as possible, about 90 for a track. They overlap at the corners, so neither the robot nor a laser beam gets through.
+5. **Start.** The robot starts in the middle of the straightest 3 m.
+6. **Pillars.** One every 4 to 7 m, 20 to 30 cm thick and up to 35 cm off the centreline. On its wider side there
+   is always a passage of about 0.75 m or more; the robot is 0.38 m wide. The narrower side may be a trap. Without pillars
+   (`pillars:=false`) the walls stay the same, so both kinds can be compared.
+7. **Files.** A world for Gazebo with glowing edges, and a JSON file with the centreline, the width and the pillars.
+
+The tests check these rules on the written files of 100 tracks, not with the generator's own code: the width, the bends,
+the distance between parts of the corridor, the passage at every pillar, and that a wall is seen in every direction.
 
 ![Twelve generated tracks](docs/tracks.png)
 
-The same seed always gives the same track: a closed corridor 30 to 60 m long and 1.6 to 2.2 m wide, with
-bends both ways. Pillars stand in it every 4 to 7 m, each with at least 0.75 m free on one side; the
-robot is 0.38 m wide. `pillars:=false` leaves them out and keeps the walls. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
+To get the files of a track: `ros2 run racer_sim make_track --seed 7`.
 
 Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 were the final exam and stayed unseen until then, so
 its result does not come from tracks the driver was tuned on.
@@ -190,6 +233,20 @@ the numbers, and for every run that was not clean its last 20 s, such as `seed_7
   motors. If the judge was blind for more than 0.1 s, a run without a touch counts as no result.
 - Speed is measured along the centreline in simulation time, so a slow computer does not change it.
 
+## Nodes and topics
+
+| Node | Listens to | Sends | Parameters |
+| --- | --- | --- | --- |
+| `gap_follower` | `scan`, `odom` | `cmd_vel_request` | `max_speed`, `radius`, `lateral_accel`, `brake` |
+| `wall_follower` | `scan` | `cmd_vel_request` | `max_speed`, `left_wall`, `distance`, `lookahead`, `lateral_accel` |
+| `wasd_teleop` | keys | `cmd_vel_request` | `max_speed`, `turn_rate` |
+| `safety_gate` | `cmd_vel_request`, `scan`, `odom`, `tf` | `cmd_vel` | `margin`, `brake`, `latency`, `scan_timeout`, `odom_timeout`, `request_timeout` |
+
+The simulation also sends `ground_truth`, the robot's true position. Only the judge and the tests listen to it.
+
+**The robot** has two driven wheels and turns on the spot. It is 40 cm long and 38 cm wide, reaches 3 m/s, and speeds up
+and brakes at up to 3 m/s². Its lidar looks all around with 960 beams, 20 times a second, up to 10 m, with 1 cm of noise.
+
 ## Packages
 
 | Package | Contents |
@@ -198,6 +255,7 @@ the numbers, and for every run that was not clean its last 20 s, such as `seed_7
 | `racer_nodes` | ROS 2 nodes around them |
 | `racer_sim` | Tracks and their generator, launch files, the driving test and the crash test |
 | `racer_bench` | Series of races without windows and their table of results |
+| [`rover_description`](../common/rover_description) | The robot, shared with the projects to come |
 
 ## Test
 

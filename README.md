@@ -1,6 +1,6 @@
 # Mobile robotics
 
-[![ROS 2 Jazzy](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml/badge.svg)](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml)
+[![ROS 2 Jazzy](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml/badge.svg?branch=blackout-racer)](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml?query=branch%3Ablackout-racer)
 
 Autonomous mobile robots in simulation: C++17, ROS 2 Jazzy, Gazebo Harmonic.
 
