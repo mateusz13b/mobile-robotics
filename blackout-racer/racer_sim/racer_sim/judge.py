@@ -1,4 +1,4 @@
-"""Judges a run by the robot's true pose: laps, time and distance to the walls."""
+"""Judges a run by the robot's true pose: laps, time and distance to obstacles."""
 import math
 
 from racer_sim.track import STEP, WALL_THICKNESS
@@ -27,9 +27,17 @@ def box_distance(x, y, half_x, half_y):
     return math.hypot(max(dx, 0), max(dy, 0))
 
 
-def clearance(x, y, heading, walls):
-    """Return the distance from the robot to the nearest wall; zero or less is a touch."""
-    best = math.inf
+def pillar_distance(x, y, heading, pillar):
+    """Return the distance from the robot to a pillar; zero or less is a touch."""
+    c, s = math.cos(heading), math.sin(heading)
+    dx, dy = pillar.x - x, pillar.y - y
+    return box_distance(
+        c * dx + s * dy, c * dy - s * dx, HALF_LENGTH, HALF_WIDTH) - pillar.radius
+
+
+def clearance(x, y, heading, walls, pillars=()):
+    """Return the distance from the robot to the nearest obstacle; zero or less is a touch."""
+    best = min((pillar_distance(x, y, heading, p) for p in pillars), default=math.inf)
     for wall in walls:
         dx, dy = x - wall.x, y - wall.y
         if math.hypot(dx, dy) > wall.length / 2 + 1.5:
@@ -79,7 +87,7 @@ class Judge:
             self.lap_times.append(time - self._lap_start)
             self._lap_start = time
 
-        gap = clearance(x, y, heading, self.track.walls)
+        gap = clearance(x, y, heading, self.track.walls, self.track.pillars)
         self.closest = min(self.closest, gap)
         touching = gap <= 0
         self.touches += touching and not self._touching

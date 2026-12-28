@@ -26,6 +26,10 @@ STEP = 0.05  # between centreline points
 START_STRETCH = 3.0  # the start is in the middle of the straightest stretch of this length
 # The limit is 1.5 cm; the rest covers the curve between two centreline points.
 WALL_TOLERANCE = 0.014
+PILLAR_RADIUS = (0.10, 0.15)
+PILLAR_SPACING = (4.0, 7.0)  # along the centreline, also from the start
+PILLAR_OFFSET = 0.35  # the furthest a pillar stands from the centreline
+MIN_PASSAGE = 0.75  # on the wider side of a pillar; the robot is 0.38 wide
 
 
 @dataclass(frozen=True)
@@ -39,6 +43,13 @@ class Box:
 
 
 @dataclass(frozen=True)
+class Pillar:
+    x: float
+    y: float
+    radius: float
+
+
+@dataclass(frozen=True)
 class Track:
     seed: int
     width: float
@@ -46,6 +57,7 @@ class Track:
     start: tuple  # x, y, heading
     centreline: list  # (x, y) in driving direction from the start; the last point joins the first
     walls: list
+    pillars: list
 
 
 @dataclass(frozen=True)
@@ -70,7 +82,8 @@ def parse_seed(seed):
     return int(text)
 
 
-def generate(seed):
+def generate(seed, pillars=True):
+    """Return the track of a seed; without pillars it has the same walls."""
     seed = parse_seed(seed)
     rng = random.Random(seed)
     while True:
@@ -83,7 +96,8 @@ def generate(seed):
     start = samples[0]
     return Track(
         seed, width, closed_length(centreline), (start.x, start.y, start.heading), centreline,
-        build_wall(samples, width, 1) + build_wall(samples, width, -1))
+        build_wall(samples, width, 1) + build_wall(samples, width, -1),
+        place_pillars(rng, samples, width) if pillars else [])
 
 
 def draw_control_points(rng):
@@ -244,11 +258,54 @@ def is_close(points, a, b):
     return all(abs(dx * (y - a[1]) - dy * (x - a[0])) <= limit for x, y in points)
 
 
-def walls_model(boxes):
-    grey = '<ambient>0.3 0.3 0.35 1</ambient><diffuse>0.5 0.5 0.6 1</diffuse>'
-    glow = ('<ambient>0 0.6 0.8 1</ambient><diffuse>0 0.6 0.8 1</diffuse>'
-            '<emissive>0 0.6 0.8 1</emissive>')
+def place_pillars(rng, samples, width):
+    """Stand pillars in the corridor, each with a wide enough passage on one side."""
+    pillars = []
+    at = rng.uniform(*PILLAR_SPACING)
+    while at <= len(samples) * STEP - PILLAR_SPACING[0]:
+        radius = rng.uniform(*PILLAR_RADIUS)
+        least = max(0.0, MIN_PASSAGE + radius - width / 2)
+        offset = rng.choice((-1, 1)) * rng.uniform(least, PILLAR_OFFSET)
+        pillars.append(Pillar(*samples[int(at / STEP)].beside(offset), radius))
+        at += rng.uniform(*PILLAR_SPACING)
+    return pillars
 
+
+GREY = '<ambient>0.3 0.3 0.35 1</ambient><diffuse>0.5 0.5 0.6 1</diffuse>'
+
+
+def glow(red, green, blue):
+    colour = f'{red} {green} {blue} 1'
+    return (f'<ambient>{colour}</ambient><diffuse>{colour}</diffuse>'
+            f'<emissive>{colour}</emissive>')
+
+
+def static_model(name, parts):
+    return ET.fromstring(
+        f'<model name="{name}"><static>true</static><link name="link">{"".join(parts)}</link>'
+        '</model>')
+
+
+def pillars_model(pillars):
+    def shape(kind, name, pillar, z, height, material=''):
+        return (
+            f'<{kind} name="{name}"><pose>{pillar.x:.4f} {pillar.y:.4f} {z} 0 0 0</pose>'
+            f'<geometry><cylinder><radius>{pillar.radius:.4f}</radius><length>{height}</length>'
+            f'</cylinder></geometry>{material}</{kind}>')
+
+    parts = []
+    for i, pillar in enumerate(pillars):
+        body = (pillar, WALL_HEIGHT / 2, WALL_HEIGHT)
+        cap = (pillar, WALL_HEIGHT + STRIP_HEIGHT / 2, STRIP_HEIGHT)
+        parts += [
+            shape('collision', f'pillar_{i}', *body),
+            shape('visual', f'pillar_{i}_visual', *body, f'<material>{GREY}</material>'),
+            shape('visual', f'pillar_{i}_cap', *cap,
+                  f'<material>{glow(0.9, 0.4, 0)}</material>')]
+    return static_model('pillars', parts)
+
+
+def walls_model(boxes):
     def shape(kind, name, box, z, height, material=''):
         return (
             f'<{kind} name="{name}">'
@@ -262,20 +319,19 @@ def walls_model(boxes):
         strip = (box, WALL_HEIGHT + STRIP_HEIGHT / 2, STRIP_HEIGHT)
         parts += [
             shape('collision', f'wall_{i}', *wall),
-            shape('visual', f'wall_{i}_visual', *wall, f'<material>{grey}</material>'),
-            shape('visual', f'wall_{i}_strip', *strip, f'<material>{glow}</material>')]
-    return ET.fromstring(
-        f'<model name="walls"><static>true</static><link name="link">{"".join(parts)}</link>'
-        '</model>')
+            shape('visual', f'wall_{i}_visual', *wall, f'<material>{GREY}</material>'),
+            shape('visual', f'wall_{i}_strip', *strip, f'<material>{glow(0, 0.6, 0.8)}</material>')]
+    return static_model('walls', parts)
 
 
-def write_track(seed, template, directory):
-    """Write track_<seed>.sdf, the template world with new walls, and track_<seed>.json."""
-    track = generate(seed)
+def write_track(seed, template, directory, pillars=True):
+    """Write track_<seed>.sdf, the template world with a new track, and track_<seed>.json."""
+    track = generate(seed, pillars)
     sdf = ET.parse(template)
     world = sdf.find('world')
     world.remove(world.find("model[@name='walls']"))
     world.append(walls_model(track.walls))
+    world.append(pillars_model(track.pillars))
     ET.indent(sdf)
 
     directory = Path(directory)
@@ -287,6 +343,7 @@ def write_track(seed, template, directory):
         'width': round(track.width, 4),
         'length': round(track.length, 4),
         'start': [round(value, 5) for value in track.start],
+        'pillars': [[round(v, 4) for v in (p.x, p.y, p.radius)] for p in track.pillars],
         'centreline': [[round(x, 4), round(y, 4)] for x, y in track.centreline],
     }) + '\n')
     return track, path

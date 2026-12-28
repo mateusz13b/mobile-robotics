@@ -7,7 +7,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import pytest
-from racer_sim.track import keeps_apart, parse_seed, sample_spline, write_track
+from racer_sim.track import generate, keeps_apart, parse_seed, sample_spline, write_track
 
 TEMPLATE = Path(__file__).parents[1] / 'worlds' / 'first_track.sdf'
 SEEDS = range(100)
@@ -60,6 +60,7 @@ class Output:
         self.steps = [math.dist(p, q) for p, q in zip(self.line, self.line[1:] + self.line[:1])]
         self.length = sum(self.steps)
         self.tightest = self.width / 2 + 0.3
+        self.pillars = self.data['pillars']
         self.link = self.world.find("model[@name='walls']/link")
         self.walls = [Wall(e) for e in self.link.findall('collision')]
         for wall in self.walls:
@@ -103,10 +104,10 @@ def test_rejects_an_invalid_seed(seed, tmp_path):
         write_track(seed, TEMPLATE, tmp_path)
 
 
-def test_only_the_walls_differ_from_the_template(tracks):
+def test_only_the_track_differs_from_the_template(tracks):
     def rest(world):
         return [ET.canonicalize(ET.tostring(e), strip_text=True)
-                for e in world if e.get('name') != 'walls']
+                for e in world if e.get('name') not in ('walls', 'pillars')]
 
     template = ET.parse(TEMPLATE).find('world')
     for track in tracks:
@@ -179,6 +180,39 @@ def test_corridor_has_its_width_everywhere(tracks):
             for side in (True, False):
                 nearest = min(w.distance(point) for w in track.walls if w.is_left == side)
                 assert nearest == pytest.approx(track.width / 2, abs=0.02), (track.seed, point)
+
+
+def test_pillars_leave_a_way_through(tracks):
+    for track in tracks:
+        assert len(track.pillars) >= 3, track.seed
+        places = []
+        for x, y, radius in track.pillars:
+            assert 0.10 <= radius <= 0.15, track.seed
+            gaps = [min(w.distance((x, y)) for w in track.walls if w.is_left == side) - radius
+                    for side in (True, False)]
+            assert max(gaps) >= 0.73, (track.seed, x, y)  # 0.75 less the walls' tolerance
+            assert min(gaps) >= 0.25, (track.seed, x, y)
+            places.append(min(
+                range(len(track.line)), key=lambda i: math.dist(track.line[i], (x, y))))
+        step = track.length / len(track.line)
+        stops = [0, *places, len(track.line)]
+        assert min(b - a for a, b in zip(stops, stops[1:])) * step >= 3.8, track.seed
+
+
+def test_pillars_in_the_world_match_the_file(tracks):
+    for track in tracks:
+        link = track.world.find("model[@name='pillars']/link")
+        shapes = [[*map(float, e.findtext('pose').split()[:2]),
+                   float(e.findtext('geometry/cylinder/radius'))]
+                  for e in link.findall('collision')]
+        assert shapes == track.pillars, track.seed
+
+
+def test_pillars_do_not_change_the_walls():
+    for seed in range(10):
+        plain, full = generate(seed, pillars=False), generate(seed)
+        assert plain.pillars == [] and full.pillars
+        assert (plain.walls, plain.start) == (full.walls, full.start)
 
 
 def test_other_parts_of_the_corridor_are_apart(tracks):

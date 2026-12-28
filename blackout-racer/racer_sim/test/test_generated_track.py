@@ -51,6 +51,16 @@ def distance_along_ray(x, y, direction, box):
     return enter if enter <= leave else math.inf
 
 
+def distance_to_pillar(x, y, direction, pillar):
+    """Return how far the ray goes before it meets the pillar; infinite if it misses."""
+    dx, dy = pillar.x - x, pillar.y - y
+    along = dx * math.cos(direction) + dy * math.sin(direction)
+    across = dy * math.cos(direction) - dx * math.sin(direction)
+    if along < 0 or abs(across) > pillar.radius:
+        return math.inf
+    return along - math.sqrt(pillar.radius**2 - across**2)
+
+
 class TestGeneratedTrack(unittest.TestCase):
 
     def setUp(self):
@@ -76,8 +86,15 @@ class TestGeneratedTrack(unittest.TestCase):
         x, y, heading = track.start
         angles = [self.scan.angle_min + i * self.scan.angle_increment
                   for i in range(len(self.scan.ranges))]
-        expected = [min(distance_along_ray(x, y, heading + angle, box) for box in track.walls)
-                    for angle in angles]
+        walls = [min(distance_along_ray(x, y, heading + angle, box) for box in track.walls)
+                 for angle in angles]
+        pillars = [min(distance_to_pillar(x, y, heading + angle, p) for p in track.pillars)
+                   for angle in angles]
+        expected = [min(pair) for pair in zip(walls, pillars)]
+        seen = [abs(measured - pillar) < 0.1 for measured, wall, pillar
+                in zip(self.scan.ranges, walls, pillars) if pillar < min(wall, LIDAR_RANGE) - 0.2]
+        self.assertGreater(len(seen), 3, 'no pillar in sight of the start: choose another seed')
+        self.assertGreater(sum(seen), 0.7 * len(seen), 'the lidar does not see the pillars')
 
         for side in (math.pi / 2, -math.pi / 2):
             index = round((side - self.scan.angle_min) / self.scan.angle_increment)

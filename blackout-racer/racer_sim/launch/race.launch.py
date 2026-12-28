@@ -27,7 +27,9 @@ def choose_track(context):
         return start_at(0, -3, 0)
     directory = tempfile.TemporaryDirectory(prefix='blackout_racer_')
     template = Path(get_package_share_directory('racer_sim'), 'worlds', 'first_track.sdf')
-    track, path = write_track(seed, template, directory.name)
+    track, path = write_track(
+        seed, template, directory.name,
+        pillars=IfCondition(LaunchConfiguration('pillars')).evaluate(context))
     return [
         SetLaunchConfiguration('world', str(path)),
         *start_at(*track.start),
@@ -50,12 +52,15 @@ def generate_launch_description():
             'seed', default_value='',
             description='Number of a random track to generate and use instead of the world'),
         DeclareLaunchArgument(
+            'pillars', default_value='true',
+            description='Whether pillars stand on the random track'),
+        DeclareLaunchArgument(
             'gate', default_value='true', description='Whether the safety gate guards the robot'),
         DeclareLaunchArgument(
             'driver', default_value='keyboard', choices=['keyboard', 'wall'],
             description='Who drives: wasd_teleop from another terminal or an autopilot'),
         DeclareLaunchArgument(
-            'max_speed', default_value='2.0', description='Top speed of the autopilot in m/s'),
+            'max_speed', default_value='3.0', description='Top speed of the autopilot in m/s'),
         OpaqueFunction(function=choose_track),
         IncludeLaunchDescription(
             share('ros_gz_sim', 'launch', 'gz_sim.launch.py'),
