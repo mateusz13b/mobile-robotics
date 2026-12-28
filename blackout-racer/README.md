@@ -3,8 +3,8 @@
 The lights went out on a race track the robot has never seen. No map, no camera, only a lidar:
 drive as fast as possible and touch nothing.
 
-**Status:** a simple autopilot laps generated tracks on its own, and a safety gate keeps the robot off the
-walls whoever drives. Follow the Gap, the faster autopilot, comes next.
+**Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. A simple autopilot
+laps empty tracks but gets stuck at pillars. Follow the Gap, which should pass them, comes next.
 
 ## Run
 
@@ -32,7 +32,8 @@ ros2 run racer_nodes wasd_teleop
 ![Twelve generated tracks](docs/tracks.png)
 
 The same seed always gives the same track: a closed corridor 30 to 60 m long and 1.6 to 2.2 m wide, with
-bends both ways. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
+bends both ways. Pillars stand in it every 4 to 7 m, each with at least 0.75 m free on one side; the
+robot is 0.38 m wide. `pillars:=false` leaves them out and keeps the walls. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
 
 Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 are the final exam and stay unseen until then, so
 the results will not come from tracks the driver was tuned on.
@@ -47,20 +48,25 @@ steers along the arc that puts it 0.7 m from the wall a little further on, and s
 ros2 launch racer_sim race.launch.py seed:=7 driver:=wall
 ```
 
-One lap from a standing start on each of 15 tuning tracks: 15 finished, no touches, never closer than
-30 cm to a wall, 1.85 to 2.06 m/s on average (measured along the centreline, so cutting a bend counts as
-faster than the robot's 2 m/s). The safety gate stepped in at 0.3% of its checks at most. These tracks are
-therefore too easy to tell a good driver from a simple one.
+One lap from a standing start on each of 15 tuning tracks at up to 3 m/s:
+
+| Track | Finished | Touches | Average speed | Closest approach |
+| --- | --- | --- | --- | --- |
+| without pillars (`pillars:=false`) | 15 of 15 | 0 | 2.07 to 2.57 m/s | 30 cm |
+| with pillars | 0 of 15 | 0 | - | 5.2 cm |
+
+It watches the wall and not the way ahead, so it drives up to a pillar and the safety gate holds it there.
+Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
 
 ## Safety gate
 
 `cmd_vel_request` (keyboard, later the autopilot) → `safety_gate` → `cmd_vel` (motors)
 
-Fifty times a second the gate plays the motion forward: the present motion until a new command takes
-effect, then the command for a moment, then full braking. If the robot's outline would come closer than
+Fifty times a second the gate plays the motion forward: the previous command until the new one takes
+effect, then the new command for a moment, then full braking. If the robot's outline would come closer than
 5 cm to any lidar point on the way, the command is slowed down along the same curve until it fits.
 
-- **Why not a simple "stop if something is near" zone?** It either stops too late at 2 m/s or blocks slow
+- **Why not a simple "stop if something is near" zone?** It either stops too late at 3 m/s or blocks slow
   driving close to walls. It also misses a corner of the robot swinging into a wall during a turn.
 - **Why full braking in every check?** The way to stop was already proven safe one step earlier, so there is
   always a way out.
@@ -70,9 +76,15 @@ Measured in Gazebo by the robot's true pose and the known walls, not by the lida
 
 | Runs | Gate | Crashes | Closest approach |
 | --- | --- | --- | --- |
-| 51 down a straight at 2 m/s, 11 of them in reverse | on | 0 | 5.4 cm |
-| 51 with random start, speed and turn | on | 0 | 5.7 cm |
-| 10, half of each kind | off | 9 | contact |
+| 34 at a wall at 3 m/s, some in reverse | on | 0 | 5.4 cm |
+| 22 at a pillar at 3 m/s, some in reverse | on | 0 | 5.7 cm |
+| 48 with random start, speed and turn | on | 0 | 5.8 cm |
+| 10 of all kinds | off | 9 | contact |
+
+**What 3 m/s uncovered.** With a driver who changes the command wildly, the unit test came within 1 cm of a
+wall instead of 5. The gate assumed that the robot keeps its speed until a new command takes effect, but it is
+still speeding up on the previous one. Now the gate counts on that command too, and twelve such drivers all
+stay more than 3 cm away.
 
 **Limits:** obstacles are assumed to stand still between two scans, and only what crosses the lidar's plane,
 21 cm above the floor, is seen.
@@ -95,6 +107,6 @@ Three laps on another track, a longer crash test, and crash runs without the gat
 
 ```bash
 SEED=3 LAPS=3 launch_test blackout-racer/racer_sim/test/test_laps.py
-RUNS=34 SEED=21 launch_test blackout-racer/racer_sim/test/test_no_crash.py
-RUNS=10 SEED=13 GATE=false launch_test blackout-racer/racer_sim/test/test_no_crash.py
+RUNS=13 SEED=51 launch_test blackout-racer/racer_sim/test/test_no_crash.py
+RUNS=10 SEED=51 GATE=false launch_test blackout-racer/racer_sim/test/test_no_crash.py
 ```
