@@ -23,9 +23,9 @@ TEST(KeyboardDrive, NeverExceedsMaxSpeedInEitherDirection)
 {
   KeyboardDrive drive;
   for (int i = 0; i < 50; ++i) {drive.press('w', 0.0);}
-  EXPECT_DOUBLE_EQ(drive.command(0.0).linear, 2.0);
+  EXPECT_DOUBLE_EQ(drive.command(0.0).linear, 3.0);
   for (int i = 0; i < 50; ++i) {drive.press('s', 0.0);}
-  EXPECT_DOUBLE_EQ(drive.command(0.0).linear, -2.0);
+  EXPECT_DOUBLE_EQ(drive.command(0.0).linear, -3.0);
 }
 
 TEST(KeyboardDrive, SteersOnlyWhileTheKeyRepeats)

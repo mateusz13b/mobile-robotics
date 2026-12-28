@@ -8,7 +8,7 @@ namespace racer_core
 struct KeyboardDriveConfig
 {
   double speed_step{0.2};    // m/s per key press
-  double max_speed{2.0};     // m/s
+  double max_speed{3.0};     // m/s
   double turn_rate{1.8};     // rad/s while a steering key is held
   double steer_timeout{0.5};  // s; longer than the usual delay before a held key repeats
 };
