@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <random>
 #include <vector>
@@ -30,8 +31,9 @@ std::vector<Point> line(Point from, Point to)
 class Robot
 {
 public:
-  Robot(double x, double y, double heading, std::vector<Point> world)
-  : x_(x), y_(y), heading_(heading), world_(std::move(world)) {}
+  /// `delay` is in steps of 0.02 s.
+  Robot(double x, double y, double heading, std::vector<Point> world, int delay = 2)
+  : x_(x), y_(y), heading_(heading), world_(std::move(world)), pending_(delay) {}
 
   void drive(const SafetyGate & gate, const DriveCommand & request, double seconds)
   {
@@ -40,10 +42,10 @@ public:
       for (const auto & point : points) {
         closest = std::min(closest, gate.clearance(point));
       }
-      // The command given now works two steps, 0.04 s, later.
-      const DriveCommand active = pending_[0];
-      pending_[0] = pending_[1];
-      pending_[1] = gate.limit(request, pending_[0], velocity, points);
+      const DriveCommand active = pending_.front();
+      const DriveCommand previous = pending_.back();
+      pending_.pop_front();
+      pending_.push_back(gate.limit(request, previous, velocity, points));
       velocity.linear += std::clamp(active.linear - velocity.linear, -0.06, 0.06);
       velocity.angular += std::clamp(active.angular - velocity.angular, -0.24, 0.24);
       top_speed = std::max(top_speed, std::abs(velocity.linear));
@@ -75,7 +77,7 @@ private:
   double y_;
   double heading_;
   std::vector<Point> world_;
-  DriveCommand pending_[2];
+  std::deque<DriveCommand> pending_;
 };
 
 }  // namespace
@@ -173,7 +175,7 @@ TEST(SafetyGate, SurvivesRandomDriversInASmallRoom)
     std::mt19937 random(seed);
     std::uniform_real_distribution<double> speed(-3.0, 3.0);
     std::uniform_real_distribution<double> turn(-4.0, 4.0);
-    Robot robot(-1.0, 0.0, 0.3, room);
+    Robot robot(-1.0, 0.0, 0.3, room, 1 + seed % 3);
     for (int i = 0; i < 200; ++i) {
       const double linear = speed(random);
       robot.drive(gate, {linear, turn(random)}, 0.5);

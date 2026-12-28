@@ -22,7 +22,8 @@ struct SafetyGateConfig
   double max_turn_accel{12.0};  // rad/s^2
   double brake{2.5};           // m/s^2, below what the robot can do, to leave a reserve
   double turn_brake{10.0};     // rad/s^2
-  double latency{0.06};        // s, before a new command has any effect
+  double min_latency{0.02};    // s, before a new command has any effect, at best
+  double latency{0.06};        // s, the same at worst
   double period{0.04};         // s, how long a command may last before the next check
 };
 
@@ -30,7 +31,8 @@ struct SafetyGateConfig
 ///
 /// Every check plays the motion forward: the previous command for `latency`, because the robot
 /// is still answering that one, then the new command for `period`, then full braking. If the outline would come too close to an obstacle on the way,
-/// the command is slowed down along the same curve until it fits. Because braking was already
+/// the command is slowed down along the same curve until it fits. The motion is played for the
+/// shortest and the longest latency: in a bend at full speed they end in different places. Because braking was already
 /// checked one step earlier, there is always a safe way out as long as obstacles stand still.
 class SafetyGate
 {
@@ -55,7 +57,7 @@ private:
 
   bool can_stop(
     const DriveCommand & command, const DriveCommand & previous, const DriveCommand & current,
-    const std::vector<Watched> & obstacles) const;
+    const std::vector<Watched> & obstacles, double latency) const;
 
   SafetyGateConfig config_;
 };

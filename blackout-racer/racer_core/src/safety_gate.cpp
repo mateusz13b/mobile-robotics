@@ -54,14 +54,18 @@ DriveCommand SafetyGate::limit(
   for (int level = kSpeedLevels; level > 0; --level) {
     const double scale = static_cast<double>(level) / kSpeedLevels;
     const DriveCommand command{request.linear * scale, request.angular * scale};
-    if (can_stop(command, previous, current, watched)) {return command;}
+    if (can_stop(command, previous, current, watched, config_.latency) &&
+      can_stop(command, previous, current, watched, config_.min_latency))
+    {
+      return command;
+    }
   }
   return {};
 }
 
 bool SafetyGate::can_stop(
   const DriveCommand & command, const DriveCommand & previous, const DriveCommand & current,
-  const std::vector<Watched> & obstacles) const
+  const std::vector<Watched> & obstacles, double latency) const
 {
   double v = current.linear;
   double w = current.angular;
@@ -69,13 +73,16 @@ bool SafetyGate::can_stop(
   double y = 0.0;
   double heading = 0.0;
 
-  for (double t = 0.0; ; t += kStep) {
-    if (t >= config_.latency + config_.period) {
+  // Counted in whole steps, so that rounding cannot add one.
+  const long effect = std::lround(latency / kStep);
+  const long end = effect + std::lround(config_.period / kStep);
+  for (long step = 0; ; ++step) {
+    if (step >= end) {
       if (v == 0.0 && w == 0.0) {return true;}
       v = approach(v, 0.0, config_.brake * kStep);
       w = approach(w, 0.0, config_.turn_brake * kStep);
     } else {
-      const auto & active = t >= config_.latency ? command : previous;
+      const auto & active = step >= effect ? command : previous;
       v = approach(v, active.linear, config_.max_accel * kStep);
       w = approach(w, active.angular, config_.max_turn_accel * kStep);
     }
