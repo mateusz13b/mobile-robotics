@@ -7,10 +7,12 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 find_package(ament_cmake REQUIRED)
 
 add_library(racer_core SHARED
+  src/gap_follower.cpp
   src/keyboard_drive.cpp
   src/safety_gate.cpp
   src/scan.cpp
-  src/wall_follower.cpp)
+  src/wall_follower.cpp
+  src/way_back.cpp)
 target_include_directories(racer_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
@@ -22,6 +24,8 @@ ament_export_targets(export_racer_core HAS_LIBRARY_TARGET)
 
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_gap_follower test/test_gap_follower.cpp)
+  target_link_libraries(test_gap_follower racer_core)
   ament_add_gtest(test_keyboard_drive test/test_keyboard_drive.cpp)
   target_link_libraries(test_keyboard_drive racer_core)
   ament_add_gtest(test_safety_gate test/test_safety_gate.cpp)
