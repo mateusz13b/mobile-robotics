@@ -6,7 +6,9 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 
 find_package(ament_cmake REQUIRED)
 
-add_library(racer_core SHARED src/keyboard_drive.cpp)
+add_library(racer_core SHARED
+  src/keyboard_drive.cpp
+  src/safety_gate.cpp)
 target_include_directories(racer_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include/${PROJECT_NAME}>)
@@ -20,6 +22,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_keyboard_drive test/test_keyboard_drive.cpp)
   target_link_libraries(test_keyboard_drive racer_core)
+  ament_add_gtest(test_safety_gate test/test_safety_gate.cpp)
+  target_link_libraries(test_safety_gate racer_core)
 endif()
 
 ament_package()

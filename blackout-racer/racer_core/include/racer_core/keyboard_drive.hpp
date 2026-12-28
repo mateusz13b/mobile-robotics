@@ -1,13 +1,9 @@
 #pragma once
 
+#include "racer_core/drive_command.hpp"
+
 namespace racer_core
 {
-
-struct DriveCommand
-{
-  double linear{0.0};   // m/s, forward is positive
-  double angular{0.0};  // rad/s, left is positive
-};
 
 struct KeyboardDriveConfig
 {

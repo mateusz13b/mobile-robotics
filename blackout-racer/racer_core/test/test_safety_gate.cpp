@@ -1,0 +1,171 @@
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <random>
+#include <vector>
+
+#include "racer_core/safety_gate.hpp"
+
+using racer_core::DriveCommand;
+using racer_core::Point;
+using racer_core::SafetyGate;
+
+namespace
+{
+
+std::vector<Point> line(Point from, Point to)
+{
+  std::vector<Point> points;
+  const int count = static_cast<int>(std::hypot(to.x - from.x, to.y - from.y) / 0.01);
+  for (int i = 0; i <= count; ++i) {
+    const double t = static_cast<double>(i) / count;
+    points.push_back({from.x + t * (to.x - from.x), from.y + t * (to.y - from.y)});
+  }
+  return points;
+}
+
+/// A robot that obeys commands late and with limited acceleration, among fixed obstacles.
+class Robot
+{
+public:
+  Robot(double x, double y, double heading, std::vector<Point> world)
+  : x_(x), y_(y), heading_(heading), world_(std::move(world)) {}
+
+  void drive(const SafetyGate & gate, const DriveCommand & request, double seconds)
+  {
+    for (double t = 0.0; t < seconds; t += 0.02) {
+      const auto points = seen();
+      for (const auto & point : points) {
+        closest = std::min(closest, gate.clearance(point));
+      }
+      // The command given now works two steps, 0.04 s, later.
+      const DriveCommand active = pending_[0];
+      pending_[0] = pending_[1];
+      pending_[1] = gate.limit(request, velocity, points);
+      velocity.linear += std::clamp(active.linear - velocity.linear, -0.06, 0.06);
+      velocity.angular += std::clamp(active.angular - velocity.angular, -0.24, 0.24);
+      top_speed = std::max(top_speed, std::abs(velocity.linear));
+      heading_ += velocity.angular * 0.02;
+      x_ += velocity.linear * std::cos(heading_) * 0.02;
+      y_ += velocity.linear * std::sin(heading_) * 0.02;
+    }
+  }
+
+  DriveCommand velocity;
+  double closest{std::numeric_limits<double>::infinity()};
+  double top_speed{0.0};
+
+private:
+  std::vector<Point> seen() const
+  {
+    std::vector<Point> points;
+    const double c = std::cos(heading_);
+    const double s = std::sin(heading_);
+    for (const auto & p : world_) {
+      const double dx = p.x - x_;
+      const double dy = p.y - y_;
+      points.push_back({c * dx + s * dy, c * dy - s * dx});
+    }
+    return points;
+  }
+
+  double x_;
+  double y_;
+  double heading_;
+  std::vector<Point> world_;
+  DriveCommand pending_[2];
+};
+
+}  // namespace
+
+TEST(SafetyGate, MeasuresClearanceFromTheOutline)
+{
+  const SafetyGate gate;
+  EXPECT_NEAR(gate.clearance({0.30, 0.0}), 0.10, 1e-9);
+  EXPECT_NEAR(gate.clearance({0.0, -0.29}), 0.10, 1e-9);
+  EXPECT_NEAR(gate.clearance({0.23, 0.23}), 0.05, 1e-9);
+  EXPECT_LT(gate.clearance({0.1, 0.1}), 0.0);
+}
+
+TEST(SafetyGate, DoesNotTouchACommandWhenTheWayIsFree)
+{
+  const SafetyGate gate;
+  const auto out = gate.limit({2.0, 1.5}, {2.0, 1.5}, line({-3.0, 4.0}, {3.0, 4.0}));
+  EXPECT_DOUBLE_EQ(out.linear, 2.0);
+  EXPECT_DOUBLE_EQ(out.angular, 1.5);
+}
+
+TEST(SafetyGate, DoesNotSlowDownBesideAParallelWall)
+{
+  const SafetyGate gate;
+  const auto out = gate.limit({2.0, 0.0}, {2.0, 0.0}, line({-3.0, 0.27}, {3.0, 0.27}));
+  EXPECT_DOUBLE_EQ(out.linear, 2.0);
+}
+
+TEST(SafetyGate, SlowsDownAlongTheSameCurve)
+{
+  const SafetyGate gate;
+  const auto out = gate.limit({1.0, 0.5}, {0.7, 0.35}, line({0.45, -1.0}, {0.45, 1.0}));
+  EXPECT_GT(out.linear, 0.0);
+  EXPECT_LT(out.linear, 1.0);
+  EXPECT_NEAR(out.angular / out.linear, 0.5, 1e-9);
+}
+
+TEST(SafetyGate, StopsBeforeAWallAtFullSpeed)
+{
+  const SafetyGate gate;
+  Robot robot(0.0, 0.0, 0.0, line({5.0, -2.0}, {5.0, 2.0}));
+  robot.drive(gate, {2.0, 0.0}, 8.0);
+  EXPECT_GT(robot.top_speed, 1.9);
+  EXPECT_NEAR(robot.velocity.linear, 0.0, 1e-6);
+  EXPECT_GT(robot.closest, 0.03);
+  EXPECT_LT(robot.closest, 0.15);  // close to the wall, not metres before it
+}
+
+TEST(SafetyGate, StopsWhenReversing)
+{
+  const SafetyGate gate;
+  Robot robot(0.0, 0.0, 0.0, line({-4.0, -2.0}, {-4.0, 2.0}));
+  robot.drive(gate, {-2.0, 0.0}, 8.0);
+  EXPECT_NEAR(robot.velocity.linear, 0.0, 1e-6);
+  EXPECT_GT(robot.closest, 0.03);
+}
+
+TEST(SafetyGate, DoesNotSwingACornerIntoAWall)
+{
+  const SafetyGate gate;
+  // The corner reaches 0.276 m from the centre, the wall is 0.24 m away.
+  Robot robot(0.0, 0.0, 0.0, line({-1.0, 0.24}, {1.0, 0.24}));
+  robot.drive(gate, {0.0, 1.8}, 3.0);
+  EXPECT_GT(robot.closest, 0.03);
+}
+
+TEST(SafetyGate, LetsTheRobotLeaveAWallItIsTooCloseTo)
+{
+  const SafetyGate gate;
+  const auto wall = line({0.22, -1.0}, {0.22, 1.0});  // 2 cm ahead, inside the margin
+  EXPECT_DOUBLE_EQ(gate.limit({0.5, 0.0}, {}, wall).linear, 0.0);
+  EXPECT_DOUBLE_EQ(gate.limit({-0.5, 0.0}, {}, wall).linear, -0.5);
+}
+
+TEST(SafetyGate, SurvivesARandomDriverInASmallRoom)
+{
+  const SafetyGate gate;
+  std::vector<Point> room;
+  for (const auto & wall : {line({-2, -1}, {2, -1}), line({2, -1}, {2, 1}),
+      line({2, 1}, {-2, 1}), line({-2, 1}, {-2, -1}), line({0.6, -0.1}, {0.8, 0.1})})
+  {
+    room.insert(room.end(), wall.begin(), wall.end());
+  }
+  std::mt19937 random(7);
+  std::uniform_real_distribution<double> speed(-2.0, 2.0);
+  std::uniform_real_distribution<double> turn(-4.0, 4.0);
+  Robot robot(-1.0, 0.0, 0.3, room);
+  for (int i = 0; i < 200; ++i) {
+    robot.drive(gate, {speed(random), turn(random)}, 0.5);
+  }
+  EXPECT_GT(robot.top_speed, 0.8);
+  EXPECT_GT(robot.closest, 0.02);
+}
