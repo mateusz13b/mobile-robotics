@@ -25,7 +25,17 @@ ros2 run racer_nodes wasd_teleop
 
 `W`/`S` change the speed and keep it, `A`/`D` steer while pressed, `Space` stops, `Q` quits.
 
-`headless:=true` runs the simulation without windows, `gate:=false` leaves out the safety gate.
+`seed:=7` replaces the first track with random track number 7. `headless:=true` runs the simulation without windows, `gate:=false` leaves out the safety gate.
+
+## Tracks
+
+![Twelve generated tracks](docs/tracks.png)
+
+The same seed always gives the same track: a closed corridor 30 to 60 m long and 1.6 to 2.2 m wide, with
+bends both ways. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
+
+Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 are the final exam and stay unseen until then, so
+the results will not come from tracks the driver was tuned on.
 
 ## Safety gate
 
@@ -58,7 +68,7 @@ Measured in Gazebo by the robot's true pose and the known walls, not by the lida
 | --- | --- |
 | `racer_core` | Algorithms in plain C++ without ROS, unit tested |
 | `racer_nodes` | ROS 2 nodes around them |
-| `racer_sim` | Track, launch files, the driving test and the crash test |
+| `racer_sim` | Tracks and their generator, launch files, the driving test and the crash test |
 
 ## Test
 
