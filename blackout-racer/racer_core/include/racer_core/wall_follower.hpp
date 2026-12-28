@@ -14,7 +14,7 @@ struct WallFollowerConfig
   double distance{0.7};        // m, to keep between the turning centre and the wall
   double lookahead{0.8};       // m, how far ahead the distance is predicted
   double max_curvature{2.0};   // 1/m
-  double max_speed{1.2};       // m/s
+  double max_speed{2.0};       // m/s
   double min_speed{0.2};       // m/s, keeps the robot turning when a wall is right ahead
   double lateral_accel{1.5};   // m/s^2, limits speed in bends
   double brake{1.5};           // m/s^2, limits speed towards a wall ahead

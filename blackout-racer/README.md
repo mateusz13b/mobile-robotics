@@ -3,8 +3,8 @@
 The lights went out on a race track the robot has never seen. No map, no camera, only a lidar:
 drive as fast as possible and touch nothing.
 
-**Status:** you can drive the robot by keyboard, and a safety gate keeps it off the walls whatever you
-press. The autopilot comes next.
+**Status:** a simple autopilot laps generated tracks on its own, and a safety gate keeps the robot off the
+walls whoever drives. Follow the Gap, the faster autopilot, comes next.
 
 ## Run
 
@@ -36,6 +36,21 @@ bends both ways. `ros2 run racer_sim make_track --seed 7` writes the world and i
 
 Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 are the final exam and stay unseen until then, so
 the results will not come from tracks the driver was tuned on.
+
+## Autopilots
+
+**Wall follower** (`driver:=wall`), the simple driver that others must beat. Two lidar beams, one square to
+the robot and one 45 degrees ahead, give the distance to the right wall and the angle to it. The robot
+steers along the arc that puts it 0.7 m from the wall a little further on, and slows down in tight bends.
+
+```bash
+ros2 launch racer_sim race.launch.py seed:=7 driver:=wall
+```
+
+One lap from a standing start on each of 15 tuning tracks: 15 finished, no touches, never closer than
+30 cm to a wall, 1.85 to 2.06 m/s on average (measured along the centreline, so cutting a bend counts as
+faster than the robot's 2 m/s). The safety gate stepped in at 0.3% of its checks at most. These tracks are
+therefore too easy to tell a good driver from a simple one.
 
 ## Safety gate
 
@@ -76,9 +91,10 @@ Measured in Gazebo by the robot's true pose and the known walls, not by the lida
 colcon test && colcon test-result --verbose
 ```
 
-A longer crash test, and the same runs without the gate (from the repository root):
+Three laps on another track, a longer crash test, and crash runs without the gate (from the repository root):
 
 ```bash
+SEED=3 LAPS=3 launch_test blackout-racer/racer_sim/test/test_laps.py
 RUNS=34 SEED=21 launch_test blackout-racer/racer_sim/test/test_no_crash.py
 RUNS=10 SEED=13 GATE=false launch_test blackout-racer/racer_sim/test/test_no_crash.py
 ```

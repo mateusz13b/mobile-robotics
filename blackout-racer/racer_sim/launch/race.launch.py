@@ -55,7 +55,7 @@ def generate_launch_description():
             'driver', default_value='keyboard', choices=['keyboard', 'wall'],
             description='Who drives: wasd_teleop from another terminal or an autopilot'),
         DeclareLaunchArgument(
-            'max_speed', default_value='1.2', description='Top speed of the autopilot in m/s'),
+            'max_speed', default_value='2.0', description='Top speed of the autopilot in m/s'),
         OpaqueFunction(function=choose_track),
         IncludeLaunchDescription(
             share('ros_gz_sim', 'launch', 'gz_sim.launch.py'),
