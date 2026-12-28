@@ -1,7 +1,7 @@
 # Blackout Racer
 
-The lights went out on a race track the robot has never seen. No map, no camera, only a lidar:
-drive as fast as possible and touch nothing.
+The lights went out on a race track the robot has never seen. No map, no camera, only a lidar and wheel
+odometry: drive as fast as possible and touch nothing.
 
 **Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. Follow the
 Gap laps tracks with pillars at about 3 m/s. Next: the final exam on 20 unseen tracks.
@@ -40,7 +40,8 @@ the results will not come from tracks the driver was tuned on.
 
 ## Autopilots
 
-**Follow the Gap** (`driver:=gap`). For every scan the robot looks at a fan of ways, each an arc followed by a
+**Follow the Gap** (`driver:=gap`), a relative of the well-known method of that name: it compares whole ways
+and not just directions. For every scan the robot looks at a fan of ways, each an arc followed by a
 straight line or a second arc, and widens every lidar point by its own size to see how far it would fit
 through. It takes the way that leads furthest and drives as fast as it can while still able to stop within it.
 
@@ -67,15 +68,15 @@ Three laps in Gazebo on each of 15 tuning tracks at up to 3 m/s, made with the [
 
 | Driver | Track | Clean | Touches | Speed, median (range) | Closest approach |
 | --- | --- | --- | --- | --- | --- |
-| Follow the Gap | with pillars | 15 of 15 | 0 | 2.96 m/s (2.62 to 3.19) | 6.8 cm |
+| Follow the Gap | with pillars | 15 of 15 | 0 | 2.96 m/s (2.78 to 3.18) | 7.3 cm |
 | Wall follower | with pillars | 0 of 15 | 0 | - | 5.5 cm |
-| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.11 to 3.27) | 9.3 cm |
+| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.11 to 3.29) | 9.5 cm |
 | Wall follower | without pillars | 15 of 15 | 0 | 2.37 m/s (2.09 to 2.60) | 30.4 cm |
 
 Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
 
-On 20 more tracks with pillars that were not used for tuning (seeds 950 to 969) Follow the Gap was clean in
-20 of 20, at 3.02 m/s.
+On 20 more tracks with pillars that were not used for tuning (seeds 970 to 989) Follow the Gap was clean in
+20 of 20, at 2.96 m/s.
 
 **What went wrong before.** The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at
 a pillar, on track 888 it went back and forth for good in a gap of 57 cm. The recorded scans showed why, and the
@@ -84,12 +85,13 @@ points above are what came out of it.
 **What is still open**
 
 - Track 888 remains the hardest: in 16 further runs of almost a minute the robot stood still for 5 s or more once.
-- An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. The cause is
-  unknown, and it has not happened again in more than 250 runs on this and other tracks.
+- An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. A pause of the
+  gate would explain it, but that run did not record any, and it has not happened again in more than 300 runs. The
+  benchmark now measures such pauses: in one of 50 runs the motors got no command for 0.16 s.
 
 ## Safety gate
 
-`cmd_vel_request` (keyboard, later the autopilot) → `safety_gate` → `cmd_vel` (motors)
+`cmd_vel_request` (keyboard or autopilot) → `safety_gate` → `cmd_vel` (motors)
 
 Fifty times a second the gate plays the motion forward: the previous command until the new one takes
 effect, then the new command for a moment, then full braking. If the robot's outline would come closer than
@@ -98,16 +100,17 @@ effect, then the new command for a moment, then full braking. If the robot's out
 - **Why not a simple "stop if something is near" zone?** It either stops too late at 3 m/s or blocks slow
   driving close to walls. It also misses a corner of the robot swinging into a wall during a turn.
 - **Why full braking in every check?** The way to stop was already proven safe one step earlier, so there is
-  always a way out.
-- **No data, no driving.** The robot stops when the lidar, the odometry or the driver goes silent.
+  a way out as long as the assumptions under "Limits" hold.
+- **No data, no driving.** The robot stops when the lidar, the odometry or the driver goes silent, and when a
+  number is missing. Odometry that is a little old is moved on by its age.
 
 Measured in Gazebo by the robot's true pose and the known walls, not by the lidar:
 
 | Runs | Gate | Crashes | Closest approach |
 | --- | --- | --- | --- |
 | 34 at a wall at 3 m/s, some in reverse | on | 0 | 5.4 cm |
-| 22 at a pillar at 3 m/s, some in reverse | on | 0 | 5.7 cm |
-| 48 with random start, speed and turn | on | 0 | 5.9 cm |
+| 22 at a pillar at 3 m/s, some in reverse | on | 0 | 6.1 cm |
+| 48 with random start, speed and turn | on | 0 | 6.0 cm |
 | 10 of all kinds | off | 9 | contact |
 
 **What 3 m/s uncovered.** With a driver who changes the command wildly, the unit test came within 1 cm of a
@@ -117,8 +120,14 @@ the shortest and the longest latency (0.02 and 0.06 s; the way from a command to
 Gazebo), because in a fast bend they end in different places. Twelve wild drivers with different latencies all
 stay more than 3 cm away.
 
-**Limits:** obstacles are assumed to stand still between two scans, and only what crosses the lidar's plane,
-21 cm above the floor, is seen.
+**Limits**
+
+- Obstacles are assumed to stand still between two scans, and only what crosses the lidar's plane, 21 cm above the
+  floor, is seen.
+- The gate must run on time. While it does not, the last command stays in force: at 3 m/s straight at a wall, a
+  pause of 0.12 s at the worst moment is enough for a touch. The gate can only report a pause, not make up for it.
+- The robot brakes a little harder than the gate counts on, so in a bend it does not stop exactly where the gate
+  expected. The 5 cm cover that; with a wild driver 3 to 4 cm of them are left.
 
 ## Benchmark
 
@@ -134,8 +143,10 @@ the numbers, and for every run that was not clean its last 20 s, such as `seed_7
 20 s before it and up to 2 s after it.
 
 - A run ends as clean, touch, stuck, turned back, too slow or no result.
-- No result means that the simulation failed, not the robot. Such a run is repeated once, the table says so, and
-  its log is kept.
+- No result means that the simulation failed, not the robot. Such a run is repeated once and the table says so.
+- The log of a run is kept if it gave no result or if the safety gate reported a pause.
+- `pose_gap_s` and `command_gap_s` are the longest times without a pose for the judge and without a command to the
+  motors. If the judge was blind for more than 0.1 s, a run without a touch counts as no result.
 - Speed is measured along the centreline in simulation time, so a slow computer does not change it.
 
 ## Packages
@@ -153,7 +164,8 @@ the numbers, and for every run that was not clean its last 20 s, such as `seed_7
 colcon test && colcon test-result --verbose
 ```
 
-Three laps on another track, a longer crash test, and crash runs without the gate (from the repository root):
+Three laps on another track, a longer crash test, and crash runs without the gate, which are meant to fail
+(from the repository root):
 
 ```bash
 SEED=3 LAPS=3 launch_test blackout-racer/racer_sim/test/test_laps.py
