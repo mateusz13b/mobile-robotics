@@ -7,10 +7,11 @@ from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler,
     SetLaunchConfiguration)
-from launch.conditions import IfCondition, UnlessCondition
+from launch.conditions import IfCondition, LaunchConfigurationEquals, UnlessCondition
 from launch.event_handlers import OnShutdown
 from launch.substitutions import IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from racer_sim.track import write_track
 
@@ -50,6 +51,11 @@ def generate_launch_description():
             description='Number of a random track to generate and use instead of the world'),
         DeclareLaunchArgument(
             'gate', default_value='true', description='Whether the safety gate guards the robot'),
+        DeclareLaunchArgument(
+            'driver', default_value='keyboard', choices=['keyboard', 'wall'],
+            description='Who drives: wasd_teleop from another terminal or an autopilot'),
+        DeclareLaunchArgument(
+            'max_speed', default_value='1.2', description='Top speed of the autopilot in m/s'),
         OpaqueFunction(function=choose_track),
         IncludeLaunchDescription(
             share('ros_gz_sim', 'launch', 'gz_sim.launch.py'),
@@ -72,6 +78,13 @@ def generate_launch_description():
             package='racer_nodes', executable='safety_gate', output='screen',
             condition=IfCondition(LaunchConfiguration('gate')),
             parameters=[{'use_sim_time': True}]),
+        Node(
+            package='racer_nodes', executable='wall_follower', output='screen',
+            condition=LaunchConfigurationEquals('driver', 'wall'),
+            parameters=[{
+                'use_sim_time': True,
+                'max_speed': ParameterValue(LaunchConfiguration('max_speed'), value_type=float),
+            }]),
         Node(
             package='rviz2', executable='rviz2', condition=UnlessCondition(headless),
             arguments=['-d', share('racer_sim', 'rviz', 'race.rviz')],
