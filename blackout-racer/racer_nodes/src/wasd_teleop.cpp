@@ -53,7 +53,7 @@ int main(int argc, char ** argv)
 {
   rclcpp::init(argc, argv);
   const auto node = std::make_shared<rclcpp::Node>("wasd_teleop");
-  const auto publisher = node->create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
+  const auto publisher = node->create_publisher<geometry_msgs::msg::Twist>("cmd_vel_request", 10);
 
   racer_core::KeyboardDriveConfig config;
   config.max_speed = node->declare_parameter("max_speed", config.max_speed);

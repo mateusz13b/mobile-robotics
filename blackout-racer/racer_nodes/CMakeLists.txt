@@ -7,11 +7,23 @@ add_compile_options(-Wall -Wextra -Wpedantic)
 find_package(ament_cmake REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(racer_core REQUIRED)
+find_package(nav_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
 
 add_executable(wasd_teleop src/wasd_teleop.cpp)
 target_link_libraries(wasd_teleop
   racer_core::racer_core rclcpp::rclcpp ${geometry_msgs_TARGETS})
-install(TARGETS wasd_teleop DESTINATION lib/${PROJECT_NAME})
+
+add_executable(safety_gate src/safety_gate.cpp)
+target_link_libraries(safety_gate
+  racer_core::racer_core rclcpp::rclcpp tf2::tf2 tf2_ros::tf2_ros
+  tf2_geometry_msgs::tf2_geometry_msgs
+  ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${sensor_msgs_TARGETS})
+
+install(TARGETS safety_gate wasd_teleop DESTINATION lib/${PROJECT_NAME})
 
 ament_package()
