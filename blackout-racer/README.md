@@ -1,22 +1,46 @@
 # Blackout Racer
 
+[![ROS 2 Jazzy](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml/badge.svg)](https://github.com/mateusz13b/mobile-robotics/actions/workflows/jazzy.yml)
+
 The lights went out on a race track the robot has never seen. No map, no camera, only a lidar and wheel
 odometry: drive as fast as possible and touch nothing.
 
-**Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. Follow the
-Gap passed the final exam: 20 of 20 unseen tracks with pillars, 3 laps each, no touch, 3.0 m/s.
+![The robot races past pillars at 3 m/s; beside it, what its lidar sees](docs/race.gif)
+
+**Result:** 20 of 20 unseen tracks, three laps each, at 3.0 m/s and without a touch. One touch of an earlier version is [still unexplained](#what-is-still-open).
+
+- **An autopilot** compares whole ways through the gaps, 20 times a second, and takes the one that leads furthest.
+- **A safety gate** has the last word before the motors. It lets a command through only if the robot can still stop
+  after it, whoever drives: 104 attempts to crash the robot in the test, none succeeded.
+- **A benchmark** races on any number of generated tracks and judges by the robot's true position.
+
+C++17, ROS 2 Jazzy, Gazebo Harmonic. The algorithms have no ROS in them and are unit tested.
+
+```mermaid
+flowchart LR
+  lidar[Lidar 20 Hz] --> gap[gap_follower]
+  odom[Wheel odometry] --> gap
+  gap -- wanted speed and turn --> gate[safety_gate 50 Hz]
+  keys[Keyboard] -. or .-> gate
+  lidar --> gate
+  odom --> gate
+  gate -- safe speed and turn --> motors[Motors]
+```
 
 ## Run
 
-Needs Ubuntu 24.04 with ROS 2 Jazzy. From the workspace that holds this repository in `src/`:
+Needs Ubuntu 24.04 with ROS 2 Jazzy. In a new workspace:
 
 ```bash
+mkdir -p ~/ros2_ws/src && cd ~/ros2_ws
+git clone https://github.com/mateusz13b/mobile-robotics.git src/mobile-robotics
+source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -y
 colcon build --symlink-install && source install/setup.bash
-ros2 launch racer_sim race.launch.py
+ros2 launch racer_sim race.launch.py seed:=7 driver:=gap
 ```
 
-Drive from a second terminal:
+The last line is the race above. Without `driver:=gap` you drive, from a second terminal:
 
 ```bash
 source install/setup.bash
@@ -25,18 +49,53 @@ ros2 run racer_nodes wasd_teleop
 
 `W`/`S` change the speed and keep it, `A`/`D` steer while pressed, `Space` stops, `Q` quits.
 
-`seed:=7` replaces the first track with random track number 7. `headless:=true` runs the simulation without windows, `gate:=false` leaves out the safety gate.
+| Argument | Meaning |
+| --- | --- |
+| `seed:=7` | random track number 7; without it a simple rectangle |
+| `driver:=gap` | who drives: `gap`, `wall` or `keyboard` (default) |
+| `pillars:=false` | the same track without pillars |
+| `gate:=false` | without the safety gate |
+| `headless:=true` | without windows |
 
-## Tracks
+## Results
 
-![Twelve generated tracks](docs/tracks.png)
+**Final exam.** Twenty tracks that nobody had looked at or driven on, with pillars, three laps each. It was run
+once, with the code of commit `317bb31`. The goal set in advance was 18 clean runs of 20.
 
-The same seed always gives the same track: a closed corridor 30 to 60 m long and 1.6 to 2.2 m wide, with
-bends both ways. Pillars stand in it every 4 to 7 m, each with at least 0.75 m free on one side; the
-robot is 0.38 m wide. `pillars:=false` leaves them out and keeps the walls. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
+| Clean | Touches | Speed, median (range) | Closest approach | Goal |
+| --- | --- | --- | --- | --- |
+| **20 of 20** | 0 | 3.00 m/s (2.80 to 3.22) | 8.6 cm | 18 of 20 |
 
-Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 were the final exam and stayed unseen until then, so
-its result does not come from tracks the driver was tuned on.
+All runs counted at the first attempt, and no pause of the safety gate was seen. Every run is in
+[docs/exam.csv](docs/exam.csv).
+
+**Against a simple wall follower.** Three laps on each of 15 tuning tracks at up to 3 m/s, made with the
+[benchmark](#benchmark):
+
+| Driver | Track | Clean | Touches | Speed, median (range) | Closest approach |
+| --- | --- | --- | --- | --- | --- |
+| Follow the Gap | with pillars | 15 of 15 | 0 | 2.96 m/s (2.78 to 3.18) | 7.3 cm |
+| Wall follower | with pillars | 0 of 15 | 0 | - | 5.5 cm |
+| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.11 to 3.29) | 9.5 cm |
+| Wall follower | without pillars | 15 of 15 | 0 | 2.37 m/s (2.09 to 2.60) | 30.4 cm |
+
+Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
+
+On 20 more tuning tracks with pillars (seeds 970 to 989), its first drive on them in Gazebo, Follow the Gap was
+clean in 20 of 20, at 2.96 m/s.
+
+### What went wrong before
+
+The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at a pillar, on track 888 it
+went back and forth for good in a gap of 57 cm. The recorded scans showed why, and the second arc, the room that
+depends on the speed and the way out of dead ends below are what came out of it.
+
+### What is still open
+
+- Track 888 remains the hardest: in 16 further runs of almost a minute the robot stood still for 5 s or more once.
+- An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. A pause of the
+  gate would explain it, but that run did not record any, and it has not happened again in more than 300 runs. The
+  benchmark now measures such pauses: in one of 50 runs the motors got no command for 0.16 s.
 
 ## Autopilots
 
@@ -59,49 +118,6 @@ through. It takes the way that leads furthest and drives as fast as it can while
 **Wall follower** (`driver:=wall`), the simple driver to beat. Two lidar beams, one square to the robot and one
 45 degrees ahead, give the distance to the right wall and the angle to it. The robot steers along the arc that
 puts it 0.7 m from the wall a little further on, and slows down in tight bends.
-
-```bash
-ros2 launch racer_sim race.launch.py seed:=7 driver:=gap   # or driver:=wall
-```
-
-Three laps in Gazebo on each of 15 tuning tracks at up to 3 m/s, made with the [benchmark](#benchmark):
-
-| Driver | Track | Clean | Touches | Speed, median (range) | Closest approach |
-| --- | --- | --- | --- | --- | --- |
-| Follow the Gap | with pillars | 15 of 15 | 0 | 2.96 m/s (2.78 to 3.18) | 7.3 cm |
-| Wall follower | with pillars | 0 of 15 | 0 | - | 5.5 cm |
-| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.11 to 3.29) | 9.5 cm |
-| Wall follower | without pillars | 15 of 15 | 0 | 2.37 m/s (2.09 to 2.60) | 30.4 cm |
-
-Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
-
-On 20 more tuning tracks with pillars (seeds 970 to 989), its first drive on them in Gazebo, Follow the Gap was
-clean in 20 of 20, at 2.96 m/s.
-
-### Final exam
-
-Twenty tracks that nobody had looked at or driven on, with pillars, three laps each. It was run once, with the code
-of commit `317bb31`. The goal set in advance was 18 clean runs of 20.
-
-| Clean | Touches | Speed, median (range) | Closest approach | Goal |
-| --- | --- | --- | --- | --- |
-| **20 of 20** | 0 | 3.00 m/s (2.80 to 3.22) | 8.6 cm | 18 of 20 |
-
-All runs counted at the first attempt, and no pause of the safety gate was seen. Every run is in
-[docs/exam.csv](docs/exam.csv).
-
-### What went wrong before
-
-The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at
-a pillar, on track 888 it went back and forth for good in a gap of 57 cm. The recorded scans showed why, and the
-points above are what came out of it.
-
-### What is still open
-
-- Track 888 remains the hardest: in 16 further runs of almost a minute the robot stood still for 5 s or more once.
-- An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. A pause of the
-  gate would explain it, but that run did not record any, and it has not happened again in more than 300 runs. The
-  benchmark now measures such pauses: in one of 50 runs the motors got no command for 0.16 s.
 
 ## Safety gate
 
@@ -143,6 +159,17 @@ stay more than 3 cm away.
 - The robot brakes a little harder than the gate counts on, so in a bend it does not stop exactly where the gate
   expected. The 5 cm cover that; with a wild driver 3 to 4 cm of them are left.
 
+## Tracks
+
+![Twelve generated tracks](docs/tracks.png)
+
+The same seed always gives the same track: a closed corridor 30 to 60 m long and 1.6 to 2.2 m wide, with
+bends both ways. Pillars stand in it every 4 to 7 m, each with at least 0.75 m free on one side; the
+robot is 0.38 m wide. `pillars:=false` leaves them out and keeps the walls. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
+
+Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 were the final exam and stayed unseen until then, so
+its result does not come from tracks the driver was tuned on.
+
 ## Benchmark
 
 ```bash
@@ -177,6 +204,8 @@ the numbers, and for every run that was not clean its last 20 s, such as `seed_7
 ```bash
 colcon test && colcon test-result --verbose
 ```
+
+GitHub runs the same tests at every push, those in Gazebo as a job of their own.
 
 Three laps on another track, a longer crash test, and crash runs without the gate, which are meant to fail
 (from the repository root):
