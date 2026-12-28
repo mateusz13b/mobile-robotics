@@ -20,6 +20,7 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 from launch_testing.actions import ReadyToTest
 from nav_msgs.msg import Odometry
+from racer_sim.judge import box_distance, HALF_LENGTH, HALF_WIDTH, OUTLINE
 import rclpy
 from rclpy.qos import qos_profile_sensor_data
 from ros_gz_interfaces.srv import SetEntityPose
@@ -32,8 +33,6 @@ GATE = os.environ.get('GATE', 'true')
 # Free space of first_track.sdf: inside the outer walls' faces and outside the inner block.
 OUTER = (5.95, 3.95)
 INNER = (4.05, 2.05)
-HALF_LENGTH = 0.20
-HALF_WIDTH = 0.19
 
 
 def generate_test_description():
@@ -49,26 +48,6 @@ def generate_test_description():
             arguments=['/world/track/set_pose@ros_gz_interfaces/srv/SetEntityPose']),
         ReadyToTest(),
     ])
-
-
-def outline():
-    """Points along the robot outline, 2 cm apart."""
-    for i in range(21):
-        x = -HALF_LENGTH + i * 0.02
-        yield from ((x, HALF_WIDTH), (x, -HALF_WIDTH))
-    for i in range(20):
-        y = -HALF_WIDTH + i * 0.02
-        yield from ((HALF_LENGTH, y), (-HALF_LENGTH, y))
-
-
-OUTLINE = list(outline())
-
-
-def box_distance(x, y, half_x, half_y):
-    dx, dy = abs(x) - half_x, abs(y) - half_y
-    if dx <= 0 and dy <= 0:
-        return max(dx, dy)
-    return math.hypot(max(dx, 0), max(dy, 0))
 
 
 def wall_clearance(x, y, heading):
