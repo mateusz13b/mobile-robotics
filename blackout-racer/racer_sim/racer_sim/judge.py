@@ -65,13 +65,15 @@ class Judge:
     def __init__(self, track):
         self.track = track
         self.lap_times = []
-        self.closest = math.inf
+        self.clearance = math.inf  # now
+        self.closest = math.inf  # so far
         self.touches = 0
         self.progress = 0  # centreline points passed since the start
         self._touching = False
         self._lap_start = None
 
     def update(self, x, y, heading, time):
+        self.clearance = clearance(x, y, heading, self.track.walls, self.track.pillars)
         line = self.track.centreline
         count = len(line)
         # Search only near the last position, so that no part of the track can be skipped.
@@ -87,8 +89,7 @@ class Judge:
             self.lap_times.append(time - self._lap_start)
             self._lap_start = time
 
-        gap = clearance(x, y, heading, self.track.walls, self.track.pillars)
-        self.closest = min(self.closest, gap)
-        touching = gap <= 0
+        self.closest = min(self.closest, self.clearance)
+        touching = self.clearance <= 0
         self.touches += touching and not self._touching
         self._touching = touching
