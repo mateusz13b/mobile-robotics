@@ -11,7 +11,7 @@ def race(lap_times=(), ended=NO_PROGRESS, **changes):
     values = {
         'track_length': 40.0, 'lap_times': list(lap_times), 'touches': 0, 'closest': 0.074,
         'checked': 200, 'slowed': 30, 'progress': 0.5, 'furthest': 0.5, 'ended': ended,
-        'samples': []}
+        'pose_gap': 0.02, 'command_gap': 0.04, 'samples': []}
     return RaceResult(**{**values, **changes})
 
 
@@ -36,6 +36,8 @@ RUNS = [CLEAN_RUN, STUCK_RUN, TOUCH_RUN, FAILED_RUN]
     (race(progress=0.45), 'turned back'),  # 2 m back
     (race(ended=TIME_LIMIT), 'too slow'),
     (race(ended=TOO_LONG), 'no result'),
+    (race([20.0, 20.0], FINISHED, pose_gap=0.2), 'no result'),  # a touch may have been missed
+    (race([20.0, 20.0], FINISHED, pose_gap=0.2, touches=1), 'touch'),
     (race(ended='simulation ended'), 'no result'),
     (None, 'no result'),
 ])
@@ -51,8 +53,8 @@ def test_results_file(tmp_path):
     assert clean == {
         'seed': '3', 'driver': 'gap', 'pillars': 'true', 'laps_asked': '2', 'laps_finished': '2',
         'lap_times_s': '20.00 16.00', 'best_speed_mps': '2.500', 'mean_speed_mps': '2.222',
-        'touches': '0', 'closest_m': '0.0740', 'gate_slowed_share': '0.1500', 'outcome': 'clean',
-        'ended': 'finished', 'attempts': '1'}
+        'touches': '0', 'closest_m': '0.0740', 'gate_slowed_share': '0.1500', 'pose_gap_s': '0.020',
+        'command_gap_s': '0.040', 'outcome': 'clean', 'ended': 'finished', 'attempts': '1'}
     assert (stuck['outcome'], stuck['laps_finished'], stuck['mean_speed_mps']) == ('stuck', '0', '')
     assert (touch['outcome'], touch['touches'], touch['closest_m']) == ('touch', '2', '-0.0100')
     assert (failed['outcome'], failed['attempts'], failed['touches']) == ('no result', '2', '')
@@ -63,7 +65,7 @@ def test_race_that_never_began(tmp_path):
     result = race(ended='simulation did not start', closest=math.inf, checked=0, slowed=0)
     write_results(tmp_path / 'results.csv', [run(3, 'gap', result)])
     line = (tmp_path / 'results.csv').read_text().splitlines()[1]
-    assert line == '3,gap,true,2,0,,,,0,,,no result,simulation did not start,1'
+    assert line == '3,gap,true,2,0,,,,0,,,0.020,0.040,no result,simulation did not start,1'
 
 
 def test_samples_file(tmp_path):

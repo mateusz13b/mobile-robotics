@@ -19,6 +19,7 @@ from racer_sim.track import LENGTH, parse_seed
 FIRST_EXAM_SEED = 1000
 # Up to 232 is valid, but the ports of higher ids can already be taken by outgoing connections.
 DOMAIN_IDS = range(1, 102)
+PAUSE = 'The gate paused'  # how the safety gate reports that it did not run in time
 PATIENCE = 8.0  # s to shut down before being killed; Gazebo may need more than 5
 
 
@@ -121,7 +122,9 @@ class Series:
             finished = not self.stop.is_set() and self._race(job, log, answer, env)
             race = read_race(answer) if finished else None
             self._domain_ids.give_back(domain_id)
-            if Run(job, race).outcome == NO_RESULT and log.exists() and not self.stop.is_set():
+            if log.exists() and not self.stop.is_set() and (
+                    Run(job, race).outcome == NO_RESULT
+                    or PAUSE in log.read_text(errors='replace')):
                 shutil.copy(log, self.out / f'{job.name}_attempt_{attempt}.log')
             return race
 

@@ -20,6 +20,8 @@ NO_PROGRESS = 'no progress'
 TIME_LIMIT = 'time limit'
 TOO_LONG = 'simulation took too long'
 
+BLIND = 0.1  # s without a pose, 30 cm at full speed: a touch may have been missed
+
 
 @dataclass(frozen=True)
 class Sample:
@@ -54,6 +56,8 @@ class RaceResult:
     progress: float  # laps
     furthest: float  # laps
     ended: str
+    pose_gap: float  # s, the longest without a pose while driving
+    command_gap: float  # s, the longest without a command to the motors while driving
     samples: list  # up to the first touch and shortly after it, otherwise up to the end
 
     @property
@@ -89,6 +93,8 @@ class Race:
         self._request = self._sent = (0.0, 0.0)
         self._checked = self._slowed = 0
         self._furthest = 0
+        self._pose_gap = self._command_gap = 0.0
+        self._commanded = None  # time of the last command to the motors
         self._moved = 0.0  # when the robot last got further
         self._last_second = deque(maxlen=50)  # printed at a touch, to see how it came about
         self._samples = deque()
@@ -97,6 +103,10 @@ class Race:
     def on_pose(self, x, y, heading, speed, now):
         if self.time is None:
             self._moved = now
+        elif abs(speed) > 0.1:
+            self._pose_gap = max(self._pose_gap, now - self.time)
+            if self._commanded is not None:
+                self._command_gap = max(self._command_gap, now - self._commanded)
         self.time = now
         touches = self.judge.touches
         self.judge.update(x, y, heading, now)
@@ -119,6 +129,7 @@ class Race:
 
     def on_command(self, speed, turn):
         self._sent = speed, turn
+        self._commanded = self.time
         if self._request[0] > 0:
             self._checked += 1
             self._slowed += speed < 0.9 * self._request[0]
@@ -138,7 +149,7 @@ class Race:
         return RaceResult(
             self.track.length, self.judge.lap_times, self.judge.touches, self.judge.closest,
             self._checked, self._slowed, self.judge.progress / count, self._furthest / count,
-            ended, list(self._samples))
+            ended, self._pose_gap, self._command_gap, list(self._samples))
 
 
 def follow(track, laps, give_up=lambda race: None):

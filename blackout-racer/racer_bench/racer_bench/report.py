@@ -6,7 +6,7 @@ from pathlib import Path
 from statistics import median
 from typing import Optional
 
-from racer_sim.race import FINISHED, NO_PROGRESS, RaceResult, Sample, TIME_LIMIT
+from racer_sim.race import BLIND, FINISHED, NO_PROGRESS, RaceResult, Sample, TIME_LIMIT
 
 CLEAN = 'clean'
 TOUCH = 'touch'
@@ -19,7 +19,8 @@ BEHIND = 1.0  # m behind its furthest progress: the robot has turned back
 
 COLUMNS = (
     'seed', 'driver', 'pillars', 'laps_asked', 'laps_finished', 'lap_times_s', 'best_speed_mps',
-    'mean_speed_mps', 'touches', 'closest_m', 'gate_slowed_share', 'outcome', 'ended', 'attempts')
+    'mean_speed_mps', 'touches', 'closest_m', 'gate_slowed_share', 'pose_gap_s',
+    'command_gap_s', 'outcome', 'ended', 'attempts')
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,8 @@ def classify(race):
         return NO_RESULT
     if race.touches:
         return TOUCH
+    if race.pose_gap > BLIND:
+        return NO_RESULT  # the judge was blind for a while, so nobody knows
     if race.ended == FINISHED:
         return CLEAN
     if race.ended not in (NO_PROGRESS, TIME_LIMIT):
@@ -94,6 +97,8 @@ def row(run):
             'touches': race.touches,
             'closest_m': number(race.closest, 4),
             'gate_slowed_share': number(race.gate_share, 4),
+            'pose_gap_s': number(race.pose_gap, 3),
+            'command_gap_s': number(race.command_gap, 3),
             'ended': race.ended})
     return values
 

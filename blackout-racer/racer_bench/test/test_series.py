@@ -58,7 +58,8 @@ def test_ends_a_group_whose_parent_is_gone():
 
 def test_result_survives_the_file(tmp_path):
     race = RaceResult(
-        40.0, [15.5], 0, float('inf'), 2, 1, 1.2, 1.3, NO_PROGRESS, [Sample(*range(11))])
+        40.0, [15.5], 0, float('inf'), 2, 1, 1.2, 1.3, NO_PROGRESS, 0.02, 0.04,
+        [Sample(*range(11))])
     path = tmp_path / 'result.json'
     assert read_race(path) is None
     write_race(path, race)

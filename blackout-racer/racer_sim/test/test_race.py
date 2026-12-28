@@ -62,6 +62,29 @@ def test_robot_that_turns_back(track):
     assert (result.furthest - result.progress) * track.length == pytest.approx(5, abs=0.2)
 
 
+def test_measures_the_gaps(track):
+    race = Race(track, 1)
+    way = [*poses(track, 0, 100)]
+    now = 1.0
+    for i, pose in enumerate(way):
+        now += 0.3 if i == 50 else 0.02
+        race.on_pose(*pose, 2.5, now)
+        if not 70 < i < 80:
+            race.on_command(2.5, 0.0)
+    result = race.result(NO_PROGRESS)
+    assert result.pose_gap == pytest.approx(0.3)
+    assert result.command_gap == pytest.approx(0.3)  # while there were no poses either
+
+    race = Race(track, 1)
+    for i, pose in enumerate(way):
+        race.on_pose(*pose, 2.5, 1 + i / RATE)
+        if not 70 < i < 80:
+            race.on_command(2.5, 0.0)
+    result = race.result(NO_PROGRESS)
+    assert result.pose_gap == pytest.approx(0.02)
+    assert result.command_gap == pytest.approx(0.2)
+
+
 def test_time_limit(track):
     race = Race(track, 1)
     race.on_pose(*next(poses(track, 0, 1)), 0.0, time_limit(track.length, 1))
