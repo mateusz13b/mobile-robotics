@@ -3,8 +3,8 @@
 The lights went out on a race track the robot has never seen. No map, no camera, only a lidar:
 drive as fast as possible and touch nothing.
 
-**Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. A simple autopilot
-laps empty tracks but gets stuck at pillars. Follow the Gap, which should pass them, comes next.
+**Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. Follow the
+Gap laps tracks with pillars at about 3 m/s. Next: the final exam on 20 unseen tracks.
 
 ## Run
 
@@ -40,23 +40,37 @@ the results will not come from tracks the driver was tuned on.
 
 ## Autopilots
 
-**Wall follower** (`driver:=wall`), the simple driver that others must beat. Two lidar beams, one square to
-the robot and one 45 degrees ahead, give the distance to the right wall and the angle to it. The robot
-steers along the arc that puts it 0.7 m from the wall a little further on, and slows down in tight bends.
+**Follow the Gap** (`driver:=gap`). For every scan the robot looks at a fan of ways, each an arc and then a
+straight line, and widens every lidar point by its own size to see how far it would fit through. It takes the
+way that leads furthest and drives as fast as it can while still able to stop within it.
+
+- **Why arcs and not just the deepest direction?** The first version picked a direction and steered towards it.
+  The arc it then drove was not the line it had checked, and it got stuck at a pillar on 8 of 24 tracks.
+- **Why remember where it came from?** To a lidar the track looks the same both ways. After swerving around a
+  pillar the robot sometimes found the way back more inviting. An imaginary wall now follows 1 m behind it.
+- **Dead ends.** Backing off is a way like any other, only a costly one, and only when the robot stands.
+
+**Wall follower** (`driver:=wall`), the simple driver to beat. Two lidar beams, one square to the robot and one
+45 degrees ahead, give the distance to the right wall and the angle to it. The robot steers along the arc that
+puts it 0.7 m from the wall a little further on, and slows down in tight bends.
 
 ```bash
-ros2 launch racer_sim race.launch.py seed:=7 driver:=wall
+ros2 launch racer_sim race.launch.py seed:=7 driver:=gap   # or driver:=wall
 ```
 
-One lap from a standing start on each of 15 tuning tracks at up to 3 m/s:
+One lap in Gazebo from a standing start on each of 15 tuning tracks at up to 3 m/s:
 
-| Track | Finished | Touches | Average speed | Closest approach |
-| --- | --- | --- | --- | --- |
-| without pillars (`pillars:=false`) | 15 of 15 | 0 | 2.07 to 2.57 m/s | 30 cm |
-| with pillars | 0 of 15 | 0 | - | 5.2 cm |
+| Driver | Track | Finished | Touches | Average speed | Closest approach |
+| --- | --- | --- | --- | --- | --- |
+| Follow the Gap | with pillars | 15 of 15 | 0 | 1.93 to 3.16 m/s | 7.4 cm |
+| Wall follower | with pillars | 0 of 15 | 0 | - | 5.2 cm |
+| Follow the Gap | without pillars | 15 of 15 | **1** | 2.70 to 3.21 m/s | contact |
+| Wall follower | without pillars | 15 of 15 | 0 | 2.07 to 2.57 m/s | 30 cm |
 
-It watches the wall and not the way ahead, so it drives up to a pillar and the safety gate holds it there.
 Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
+
+**The one touch is not explained yet.** It happened on track 924 a few seconds after the start. More than 160
+further starts, 39 of them on that track and 12 of those with an overloaded processor, stayed 6 cm or more away from everything.
 
 ## Safety gate
 
@@ -78,12 +92,14 @@ Measured in Gazebo by the robot's true pose and the known walls, not by the lida
 | --- | --- | --- | --- |
 | 34 at a wall at 3 m/s, some in reverse | on | 0 | 5.4 cm |
 | 22 at a pillar at 3 m/s, some in reverse | on | 0 | 5.7 cm |
-| 48 with random start, speed and turn | on | 0 | 5.8 cm |
+| 48 with random start, speed and turn | on | 0 | 5.9 cm |
 | 10 of all kinds | off | 9 | contact |
 
 **What 3 m/s uncovered.** With a driver who changes the command wildly, the unit test came within 1 cm of a
 wall instead of 5. The gate assumed that the robot keeps its speed until a new command takes effect, but it is
-still speeding up on the previous one. Now the gate counts on that command too, and twelve such drivers all
+still speeding up on the previous one. Now the gate counts on that command too. It also plays every motion for
+the shortest and the longest latency (0.02 and 0.06 s; the way from a command to the wheels takes 11 to 39 ms in
+Gazebo), because in a fast bend they end in different places. Twelve wild drivers with different latencies all
 stay more than 3 cm away.
 
 **Limits:** obstacles are assumed to stand still between two scans, and only what crosses the lidar's plane,
