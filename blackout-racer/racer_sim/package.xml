@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>racer_sim</name>
+  <version>0.1.0</version>
+  <description>Track, launch files and driving test of Blackout Racer.</description>
+  <maintainer email="110067163+mateusz13b@users.noreply.github.com">Matvii Boltian</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>rover_description</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
+  <test_depend>geometry_msgs</test_depend>
+  <test_depend>launch_testing_ament_cmake</test_depend>
+  <test_depend>nav_msgs</test_depend>
+  <test_depend>rclpy</test_depend>
+  <test_depend>sensor_msgs</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
