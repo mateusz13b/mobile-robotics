@@ -1,3 +1,52 @@
+# ROS 2 / colcon build products
+/build/
+/install/
+/log/
+COLCON_IGNORE
+.colcon/
+.ros/
+
+# Python bytecode, environments and tools
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.venv/
+venv/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+test-results/
+
+# Local configuration and editor files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Large local ROS recordings; curated fixtures belong in tests/fixtures instead.
+*.db3
+*.db3-shm
+*.db3-wal
+*.mcap
+/bags/
+/recordings/
+
+# Scratch assets and local reports
+/work/
+/tmp/
+
+# Original mobile-robotics repository defaults
 build/
 install/
 log/

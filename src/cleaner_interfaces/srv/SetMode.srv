@@ -1,0 +1,5 @@
+# Valid modes: auto, manual, stop. A switch always stops current motion.
+string mode
+---
+bool success
+string message

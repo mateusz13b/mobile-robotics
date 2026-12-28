@@ -1,0 +1,8 @@
+# A target pose in the map frame. Heading uses the target quaternion.
+geometry_msgs/PoseStamped target
+---
+bool success
+string message
+---
+float32 distance_remaining
+string state
