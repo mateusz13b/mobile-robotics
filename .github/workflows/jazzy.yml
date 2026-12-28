@@ -1,0 +1,48 @@
+name: ROS 2 Jazzy
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build and unit tests
+            tests: --label-exclude simulation
+          - name: Gazebo without windows
+            tests: --label-regex simulation
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: src/mobile-robotics
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --event-handlers console_direct+
+      - name: Test
+        run: |
+          source install/setup.bash
+          colcon test --event-handlers console_direct+ --ctest-args ${{ matrix.tests }}
+          colcon test-result --verbose
