@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Let autopilots race on random tracks without windows and write a table of the results."""
+import argparse
+from concurrent.futures import as_completed, ThreadPoolExecutor
+from pathlib import Path
+import signal
+import sys
+
+from racer_bench.report import CLEAN, Job, markdown, summary, write_results, write_samples
+from racer_bench.series import DOMAIN_IDS, parse_seeds, Series
+
+
+def positive(text):
+    value = int(text)
+    if value < 1:
+        raise ValueError
+    return value
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(prog='bench', description=__doc__)
+    parser.add_argument('--seeds', required=True, help='for example 0-4,7,12')
+    parser.add_argument('--drivers', nargs='+', choices=['gap', 'wall'], default=['gap'])
+    parser.add_argument('--laps', type=positive, default=3)
+    parser.add_argument('--jobs', type=positive, default=1, help='simulations at once')
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--no-pillars', dest='pillars', action='store_false')
+    parser.add_argument('--exam', action='store_true', help='allow the seeds of the final exam')
+    arguments = parser.parse_args()
+    try:
+        arguments.seeds = parse_seeds(arguments.seeds, arguments.exam)
+    except ValueError as error:
+        parser.error(f'argument --seeds: {error}')
+    if arguments.jobs >= len(DOMAIN_IDS):
+        parser.error(f'argument --jobs: must be less than {len(DOMAIN_IDS)}')
+    if (arguments.out / 'results.csv').exists():
+        parser.error(f'argument --out: {arguments.out} already holds results')
+    return arguments
+
+
+def interrupt(*_):
+    raise KeyboardInterrupt
+
+
+def main():
+    arguments = parse_arguments()
+    out = arguments.out
+    out.mkdir(parents=True, exist_ok=True)
+    jobs = [Job(seed, driver, arguments.pillars, arguments.laps)
+            for seed in arguments.seeds for driver in dict.fromkeys(arguments.drivers)]
+    series = Series(out)
+    runs = {}
+
+    def keep(run):
+        if run is None or run.job in runs:
+            return
+        runs[run.job] = run
+        if run.outcome != CLEAN and run.race and run.race.samples:
+            write_samples(out / f'{run.job.name}.csv', run.race.samples)
+        write_results(out / 'results.csv', in_order())
+        print(f'{len(runs)}/{len(jobs)} seed {run.job.seed} {run.job.driver}: {run.outcome}',
+              flush=True)
+
+    def in_order():
+        return [runs[job] for job in jobs if job in runs]
+
+    # Set here because a shell starts background jobs with SIGINT ignored.
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    for number in signals:
+        signal.signal(number, interrupt)
+    interrupted = False
+    with ThreadPoolExecutor(arguments.jobs) as pool:
+        futures = [pool.submit(series.run, job) for job in jobs]
+        try:
+            for future in as_completed(futures):
+                keep(future.result())
+        except KeyboardInterrupt:
+            interrupted = True
+            print('Interrupted: ending the simulations', flush=True)
+        finally:
+            # A second interrupt must not leave simulations behind.
+            for number in signals:
+                signal.signal(number, signal.SIG_IGN)
+            series.stop.set()
+            pool.shutdown(cancel_futures=True)
+    for future in futures:
+        if not future.cancelled():
+            keep(future.result())
+
+    (out / 'results.md').write_text(markdown(in_order(), len(jobs)), encoding='utf-8')
+    print(f'\n{summary(in_order())}\n\nResults: {out.resolve()}')
+    return 130 if interrupted else 0
+
+
+sys.exit(main())
