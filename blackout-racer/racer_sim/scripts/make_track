@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Write the world and the centreline of a random track."""
+import argparse
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from racer_sim.track import parse_seed, write_track
+
+
+def seed(text):
+    try:
+        return parse_seed(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(error) from None
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--seed', type=seed, required=True)
+parser.add_argument('--out', type=Path, default=Path(), metavar='DIR')
+arguments = parser.parse_args()
+template = Path(get_package_share_directory('racer_sim'), 'worlds', 'first_track.sdf')
+_, path = write_track(arguments.seed, template, arguments.out)
+print(path)
