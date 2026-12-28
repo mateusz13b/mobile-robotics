@@ -58,19 +58,23 @@ puts it 0.7 m from the wall a little further on, and slows down in tight bends.
 ros2 launch racer_sim race.launch.py seed:=7 driver:=gap   # or driver:=wall
 ```
 
-One lap in Gazebo from a standing start on each of 15 tuning tracks at up to 3 m/s:
+Three laps in Gazebo on each of 15 tuning tracks at up to 3 m/s, made with the [benchmark](#benchmark):
 
-| Driver | Track | Finished | Touches | Average speed | Closest approach |
+| Driver | Track | Clean | Touches | Speed, median (range) | Closest approach |
 | --- | --- | --- | --- | --- | --- |
-| Follow the Gap | with pillars | 15 of 15 | 0 | 1.93 to 3.16 m/s | 7.4 cm |
-| Wall follower | with pillars | 0 of 15 | 0 | - | 5.2 cm |
-| Follow the Gap | without pillars | 15 of 15 | **1** | 2.70 to 3.21 m/s | contact |
-| Wall follower | without pillars | 15 of 15 | 0 | 2.07 to 2.57 m/s | 30 cm |
+| Follow the Gap | with pillars | 13 of 15 | 0 | 3.03 m/s (2.85 to 3.15) | 6.7 cm |
+| Wall follower | with pillars | 0 of 15 | 0 | - | 5.5 cm |
+| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.09 to 3.24) | 6.7 cm |
+| Wall follower | without pillars | 15 of 15 | 0 | 2.37 m/s (2.09 to 2.60) | 30.4 cm |
 
 Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
 
-**The one touch is not explained yet.** It happened on track 924 a few seconds after the start. More than 160
-further starts, 39 of them on that track and 12 of those with an overloaded processor, stayed 6 cm or more away from everything.
+**What still goes wrong.** Both failures began at a pillar on the inside of a bend:
+
+- On track 222 the robot swerved, turned around and got past its imaginary wall.
+- On track 888 it kept backing off and starting again, 20 cm at a time, with the pillar already beside it.
+- An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. The cause is
+  unknown: more than 160 further starts, 39 of them on that track, stayed 6 cm or more away from everything.
 
 ## Safety gate
 
@@ -105,6 +109,24 @@ stay more than 3 cm away.
 **Limits:** obstacles are assumed to stand still between two scans, and only what crosses the lidar's plane,
 21 cm above the floor, is seen.
 
+## Benchmark
+
+```bash
+ros2 run racer_bench bench --seeds 0-14 --drivers gap wall --laps 3 --jobs 4 --out results/tuning
+```
+
+Every run gets a headless simulation of its own, `--jobs` of them at once. `--no-pillars` leaves the pillars out.
+The exam seeds are refused unless `--exam` is given. Run one series at a time: two would share ROS domains.
+
+The directory then holds `results.md` with a summary per driver and a table per track, `results.csv` with all
+the numbers, and for every run that was not clean its last 20 s, such as `seed_7_wall.csv`. After a touch that is the
+20 s before it and up to 2 s after it.
+
+- A run ends as clean, touch, stuck, turned back, too slow or no result.
+- No result means that the simulation failed, not the robot. Such a run is repeated once, the table says so, and
+  its log is kept.
+- Speed is measured along the centreline in simulation time, so a slow computer does not change it.
+
 ## Packages
 
 | Package | Contents |
@@ -112,6 +134,7 @@ stay more than 3 cm away.
 | `racer_core` | Algorithms in plain C++ without ROS, unit tested |
 | `racer_nodes` | ROS 2 nodes around them |
 | `racer_sim` | Tracks and their generator, launch files, the driving test and the crash test |
+| `racer_bench` | Series of races without windows and their table of results |
 
 ## Test
 
