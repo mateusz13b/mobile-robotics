@@ -11,6 +11,7 @@ add_library(racer_core SHARED
   src/keyboard_drive.cpp
   src/safety_gate.cpp
   src/scan.cpp
+  src/standstill.cpp
   src/wall_follower.cpp
   src/way_back.cpp)
 target_include_directories(racer_core PUBLIC

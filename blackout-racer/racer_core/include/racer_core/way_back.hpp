@@ -26,7 +26,7 @@ std::vector<Point> seen_from(const Pose & pose, const std::vector<Point> & point
 class WayBack
 {
 public:
-  explicit WayBack(double distance = 1.0, double half_width = 1.0);
+  explicit WayBack(double distance = 1.5, double half_width = 1.0);
 
   /// Takes the next pose in a frame that stays put, such as odometry.
   void update(const Pose & pose);
