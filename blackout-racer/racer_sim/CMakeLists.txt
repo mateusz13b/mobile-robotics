@@ -11,6 +11,7 @@ if(BUILD_TESTING)
   ament_add_pytest_test(test_track test/test_track.py)
   find_package(launch_testing_ament_cmake REQUIRED)
   add_launch_test(test/test_drive.py TIMEOUT 90)
+  add_launch_test(test/test_generated_track.py TIMEOUT 90)
   add_launch_test(test/test_no_crash.py TIMEOUT 150)
 endif()
 

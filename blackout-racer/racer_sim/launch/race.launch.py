@@ -1,14 +1,42 @@
 """Starts the track with the robot; with windows unless headless:=true."""
+from pathlib import Path
+import tempfile
+
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler,
+    SetLaunchConfiguration)
 from launch.conditions import IfCondition, UnlessCondition
+from launch.event_handlers import OnShutdown
 from launch.substitutions import IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from racer_sim.track import write_track
 
 
 def share(package, *path):
     return PathJoinSubstitution([FindPackageShare(package), *path])
+
+
+def choose_track(context):
+    """Set the start pose and, if there is a seed, generate a track and use it as the world."""
+    seed = LaunchConfiguration('seed').perform(context)
+    if not seed:
+        return start_at(0, -3, 0)
+    directory = tempfile.TemporaryDirectory(prefix='blackout_racer_')
+    template = Path(get_package_share_directory('racer_sim'), 'worlds', 'first_track.sdf')
+    track, path = write_track(seed, template, directory.name)
+    return [
+        SetLaunchConfiguration('world', str(path)),
+        *start_at(*track.start),
+        RegisterEventHandler(OnShutdown(on_shutdown=lambda *_: directory.cleanup())),
+    ]
+
+
+def start_at(x, y, heading):
+    return [SetLaunchConfiguration(name, str(value))
+            for name, value in (('x', x), ('y', y), ('heading', heading))]
 
 
 def generate_launch_description():
@@ -18,7 +46,11 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'world', default_value=share('racer_sim', 'worlds', 'first_track.sdf')),
         DeclareLaunchArgument(
+            'seed', default_value='',
+            description='Number of a random track to generate and use instead of the world'),
+        DeclareLaunchArgument(
             'gate', default_value='true', description='Whether the safety gate guards the robot'),
+        OpaqueFunction(function=choose_track),
         IncludeLaunchDescription(
             share('ros_gz_sim', 'launch', 'gz_sim.launch.py'),
             launch_arguments={
@@ -30,7 +62,8 @@ def generate_launch_description():
         Node(
             package='ros_gz_sim', executable='create', output='screen',
             arguments=['-name', 'rover', '-topic', 'robot_description',
-                       '-x', '0', '-y', '-3', '-z', '0.02']),
+                       '-x', LaunchConfiguration('x'), '-y', LaunchConfiguration('y'),
+                       '-z', '0.02', '-Y', LaunchConfiguration('heading')]),
         Node(
             package='ros_gz_bridge', executable='parameter_bridge',
             parameters=[{'config_file': share('racer_sim', 'config', 'bridge.yaml'),
