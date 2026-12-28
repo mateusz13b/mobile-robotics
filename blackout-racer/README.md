@@ -4,7 +4,7 @@ The lights went out on a race track the robot has never seen. No map, no camera,
 odometry: drive as fast as possible and touch nothing.
 
 **Status:** a safety gate keeps the robot off walls and pillars at 3 m/s whoever drives. Follow the
-Gap laps tracks with pillars at about 3 m/s. Next: the final exam on 20 unseen tracks.
+Gap passed the final exam: 20 of 20 unseen tracks with pillars, 3 laps each, no touch, 3.0 m/s.
 
 ## Run
 
@@ -35,8 +35,8 @@ The same seed always gives the same track: a closed corridor 30 to 60 m long and
 bends both ways. Pillars stand in it every 4 to 7 m, each with at least 0.75 m free on one side; the
 robot is 0.38 m wide. `pillars:=false` leaves them out and keeps the walls. `ros2 run racer_sim make_track --seed 7` writes the world and its centreline to files.
 
-Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 are the final exam and stay unseen until then, so
-the results will not come from tracks the driver was tuned on.
+Seeds 0 to 999 are for tuning. Seeds 1000 to 1019 were the final exam and stayed unseen until then, so
+its result does not come from tracks the driver was tuned on.
 
 ## Autopilots
 
@@ -75,14 +75,28 @@ Three laps in Gazebo on each of 15 tuning tracks at up to 3 m/s, made with the [
 
 Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
 
-On 20 more tracks with pillars that were not used for tuning (seeds 970 to 989) Follow the Gap was clean in
-20 of 20, at 2.96 m/s.
+On 20 more tuning tracks with pillars (seeds 970 to 989), its first drive on them in Gazebo, Follow the Gap was
+clean in 20 of 20, at 2.96 m/s.
 
-**What went wrong before.** The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at
+### Final exam
+
+Twenty tracks that nobody had looked at or driven on, with pillars, three laps each. It was run once, with the code
+of commit `317bb31`. The goal set in advance was 18 clean runs of 20.
+
+| Clean | Touches | Speed, median (range) | Closest approach | Goal |
+| --- | --- | --- | --- | --- |
+| **20 of 20** | 0 | 3.00 m/s (2.80 to 3.22) | 8.6 cm | 18 of 20 |
+
+All runs counted at the first attempt, and no pause of the safety gate was seen. Every run is in
+[docs/exam.csv](docs/exam.csv).
+
+### What went wrong before
+
+The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at
 a pillar, on track 888 it went back and forth for good in a gap of 57 cm. The recorded scans showed why, and the
 points above are what came out of it.
 
-**What is still open**
+### What is still open
 
 - Track 888 remains the hardest: in 16 further runs of almost a minute the robot stood still for 5 s or more once.
 - An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. A pause of the
