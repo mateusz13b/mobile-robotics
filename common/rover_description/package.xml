@@ -2,7 +2,7 @@
 <package format="3">
   <name>rover_description</name>
   <version>0.1.0</version>
-  <description>Differential-drive robot with a 270 degree lidar, shared by all projects.</description>
+  <description>Differential-drive robot with a 360 degree lidar, shared by all projects.</description>
   <maintainer email="110067163+mateusz13b@users.noreply.github.com">Matvii Boltian</maintainer>
   <license>MIT</license>
 

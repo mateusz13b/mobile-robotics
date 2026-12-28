@@ -82,6 +82,7 @@
   <xacro:caster name="front" x="0.16"/>
   <xacro:caster name="rear" x="-0.16"/>
 
+  <!-- Above the body and in its centre, so nothing blocks the 360 degree view -->
   <link name="lidar_link">
     <inertial>
       <mass value="0.2"/>
@@ -91,7 +92,7 @@
   </link>
   <joint name="lidar_joint" type="fixed">
     <parent link="base_link"/><child link="lidar_link"/>
-    <origin xyz="0.12 0 0.13"/>
+    <origin xyz="0 0 0.13"/>
   </joint>
 
   <gazebo reference="lidar_link">
@@ -103,9 +104,9 @@
       <lidar>
         <scan>
           <horizontal>
-            <samples>720</samples>
-            <min_angle>${-0.75*pi}</min_angle>
-            <max_angle>${0.75*pi}</max_angle>
+            <samples>960</samples>
+            <min_angle>${-pi}</min_angle>
+            <max_angle>${pi - 2*pi/960}</max_angle>
           </horizontal>
         </scan>
         <range><min>0.08</min><max>10.0</max></range>
@@ -133,6 +134,14 @@
       <tf_topic>tf</tf_topic>
       <frame_id>odom</frame_id>
       <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+    <!-- The true pose, for judging runs only: no controller may use it -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_topic>ground_truth</odom_topic>
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <tf_topic>ground_truth_tf</tf_topic>
       <odom_publish_frequency>50</odom_publish_frequency>
     </plugin>
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
