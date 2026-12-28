@@ -4,6 +4,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "racer_core/gap_follower.hpp"
+#include "racer_core/standstill.hpp"
 #include "racer_core/way_back.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "scan_message.hpp"
@@ -27,6 +28,7 @@ int main(int argc, char ** argv)
   const racer_core::GapFollower driver(config);
 
   racer_core::WayBack way_back;
+  racer_core::Standstill standstill;
   racer_core::DriveCommand motion;
   const auto publisher = node->create_publisher<Twist>("cmd_vel_request", 10);
   const auto odometry = node->create_subscription<Odometry>(
@@ -37,8 +39,10 @@ int main(int argc, char ** argv)
     });
   const auto scans = node->create_subscription<LaserScan>(
     "scan", rclcpp::SensorDataQoS(),
-    [&driver, &way_back, &motion, &publisher](const LaserScan & message) {
-      const auto command = driver.drive(from_message(message), motion, way_back.wall());
+    [&driver, &way_back, &standstill, &motion, &publisher](const LaserScan & message) {
+      const auto wanted = driver.drive(from_message(message), motion, way_back.wall());
+      const auto command =
+        standstill.resolve(wanted, motion, rclcpp::Time(message.header.stamp).seconds());
       Twist twist;
       twist.linear.x = command.linear;
       twist.angular.z = command.angular;
