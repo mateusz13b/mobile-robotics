@@ -40,15 +40,20 @@ the results will not come from tracks the driver was tuned on.
 
 ## Autopilots
 
-**Follow the Gap** (`driver:=gap`). For every scan the robot looks at a fan of ways, each an arc and then a
-straight line, and widens every lidar point by its own size to see how far it would fit through. It takes the
-way that leads furthest and drives as fast as it can while still able to stop within it.
+**Follow the Gap** (`driver:=gap`). For every scan the robot looks at a fan of ways, each an arc followed by a
+straight line or a second arc, and widens every lidar point by its own size to see how far it would fit
+through. It takes the way that leads furthest and drives as fast as it can while still able to stop within it.
 
 - **Why arcs and not just the deepest direction?** The first version picked a direction and steered towards it.
   The arc it then drove was not the line it had checked, and it got stuck at a pillar on 8 of 24 tracks.
+- **Why a second arc?** With only a straight line after the first arc, a gap that ends right behind a pillar
+  looked as good as one that leads on.
+- **How close is too close?** At speed the robot leaves 11 cm on each side, so a gap it could only just pass
+  looks closed and it takes the wider one. When it hardly moves, 6 cm are enough to squeeze out.
 - **Why remember where it came from?** To a lidar the track looks the same both ways. After swerving around a
-  pillar the robot sometimes found the way back more inviting. An imaginary wall now follows 1 m behind it.
-- **Dead ends.** Backing off is a way like any other, only a costly one, and only when the robot stands.
+  pillar the robot sometimes found the way back more inviting. An imaginary wall now follows 1.5 m behind it.
+- **Dead ends.** A standing robot may also turn on the spot or back off, and does not start again for less than a
+  metre of free way. If the safety gate keeps refusing what it asks for, it moves a little straight back or forward.
 
 **Wall follower** (`driver:=wall`), the simple driver to beat. Two lidar beams, one square to the robot and one
 45 degrees ahead, give the distance to the right wall and the angle to it. The robot steers along the arc that
@@ -62,19 +67,25 @@ Three laps in Gazebo on each of 15 tuning tracks at up to 3 m/s, made with the [
 
 | Driver | Track | Clean | Touches | Speed, median (range) | Closest approach |
 | --- | --- | --- | --- | --- | --- |
-| Follow the Gap | with pillars | 13 of 15 | 0 | 3.03 m/s (2.85 to 3.15) | 6.7 cm |
+| Follow the Gap | with pillars | 15 of 15 | 0 | 2.96 m/s (2.62 to 3.19) | 6.8 cm |
 | Wall follower | with pillars | 0 of 15 | 0 | - | 5.5 cm |
-| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.09 to 3.24) | 6.7 cm |
+| Follow the Gap | without pillars | 15 of 15 | 0 | 3.19 m/s (3.11 to 3.27) | 9.3 cm |
 | Wall follower | without pillars | 15 of 15 | 0 | 2.37 m/s (2.09 to 2.60) | 30.4 cm |
 
 Speed is measured along the centreline, so cutting a bend counts as faster than the robot really drives.
 
-**What still goes wrong.** Both failures began at a pillar on the inside of a bend:
+On 20 more tracks with pillars that were not used for tuning (seeds 950 to 969) Follow the Gap was clean in
+20 of 20, at 3.02 m/s.
 
-- On track 222 the robot swerved, turned around and got past its imaginary wall.
-- On track 888 it kept backing off and starting again, 20 cm at a time, with the pillar already beside it.
+**What went wrong before.** The first series was clean on 13 of 15 tracks. On track 222 the robot turned around at
+a pillar, on track 888 it went back and forth for good in a gap of 57 cm. The recorded scans showed why, and the
+points above are what came out of it.
+
+**What is still open**
+
+- Track 888 remains the hardest: in 16 further runs of almost a minute the robot stood still for 5 s or more once.
 - An earlier single lap on track 924 without pillars ended in a touch a few seconds after the start. The cause is
-  unknown: more than 160 further starts, 39 of them on that track, stayed 6 cm or more away from everything.
+  unknown, and it has not happened again in more than 250 runs on this and other tracks.
 
 ## Safety gate
 
