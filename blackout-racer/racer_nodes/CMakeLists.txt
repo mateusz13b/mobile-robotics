@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.22)
 project(racer_nodes)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)  # several times faster than no optimisation at all
+endif()
 add_compile_options(-Wall -Wextra -Wpedantic)
 
 find_package(ament_cmake REQUIRED)
@@ -34,5 +37,10 @@ target_link_libraries(gap_follower
   ${geometry_msgs_TARGETS} ${nav_msgs_TARGETS} ${sensor_msgs_TARGETS})
 
 install(TARGETS gap_follower safety_gate wall_follower wasd_teleop DESTINATION lib/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(launch_testing_ament_cmake REQUIRED)
+  add_launch_test(test/test_safety_gate_node.py TIMEOUT 60)
+endif()
 
 ament_package()

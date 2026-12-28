@@ -1,4 +1,4 @@
-// Autopilot that drives through the deepest gap: one drive command for every scan.
+// Autopilot that takes the way that leads furthest: one drive command for every scan.
 #include <memory>
 
 #include "geometry_msgs/msg/twist.hpp"

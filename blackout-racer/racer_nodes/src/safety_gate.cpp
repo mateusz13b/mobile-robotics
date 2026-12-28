@@ -10,6 +10,7 @@
 #include "geometry_msgs/msg/twist.hpp"
 #include "nav_msgs/msg/odometry.hpp"
 #include "racer_core/safety_gate.hpp"
+#include "racer_core/way_back.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "tf2/exceptions.h"
@@ -33,7 +34,9 @@ public:
     config.brake = declare_parameter("brake", config.brake);
     config.latency = declare_parameter("latency", config.latency);
     gate_ = racer_core::SafetyGate(config);
-    sensor_timeout_ = declare_parameter("sensor_timeout", 0.25);
+    // A scan may be older: its points stay put in the odometry frame.
+    scan_timeout_ = declare_parameter("scan_timeout", 0.25);
+    odom_timeout_ = declare_parameter("odom_timeout", 0.1);
     request_timeout_ = declare_parameter("request_timeout", 0.5);
 
     publisher_ = create_publisher<Twist>("cmd_vel", 10);
@@ -55,6 +58,7 @@ public:
 private:
   void update()
   {
+    warn_about_a_pause();
     racer_core::DriveCommand command;
     const auto problem = missing_input();
     if (problem) {
@@ -79,21 +83,28 @@ private:
     sent_ = command;
   }
 
+  /// While the gate does not run, the last command stays in force. That cannot be undone, only told.
+  void warn_about_a_pause()
+  {
+    const auto pause = last_update_ ? (now() - *last_update_).seconds() : 0.0;
+    if (pause > kLongestPause) {
+      RCLCPP_WARN(get_logger(), "The gate paused for %.0f ms", pause * 1000.0);
+    }
+    last_update_ = now();
+  }
+
   /// Takes in the newest scan and names whatever is missing to judge a command.
   std::optional<std::string> missing_input()
   {
     if (!odom_) {return "no odometry yet";}
     if (new_scan_) {take_in_scan();}
     if (!scan_time_) {return "no usable scan yet";}
-    if (too_old(*scan_time_)) {return "the lidar has gone silent";}
-    if (too_old(odom_->header.stamp)) {return "odometry has gone silent";}
+    if (age(*scan_time_) > scan_timeout_) {return "the lidar has gone silent";}
+    if (age(odom_->header.stamp) > odom_timeout_) {return "odometry has gone silent";}
     return std::nullopt;
   }
 
-  bool too_old(const rclcpp::Time & stamp) const
-  {
-    return now() - stamp > rclcpp::Duration::from_seconds(sensor_timeout_);
-  }
+  double age(const rclcpp::Time & stamp) const {return (now() - stamp).seconds();}
 
   /// Fixes the scan points in the odometry frame, where they stay put while the robot moves on.
   void take_in_scan()
@@ -131,11 +142,20 @@ private:
       const auto p = robot_from_odom * point;
       obstacles.push_back({p.x(), p.y()});
     }
-    return obstacles;
+    // The odometry is a little old: the robot has moved on since.
+    const double since = std::max(age(odom_->header.stamp), 0.0);
+    const double way = odom_->twist.twist.linear.x * since;
+    const double turn = odom_->twist.twist.angular.z * since;
+    return racer_core::seen_from(
+      {way * std::cos(turn / 2.0), way * std::sin(turn / 2.0), turn}, obstacles);
   }
 
+  static constexpr double kLongestPause = 0.06;  // s; the gate counts on a check every 0.04 s
+
   racer_core::SafetyGate gate_;
-  double sensor_timeout_{};
+  std::optional<rclcpp::Time> last_update_;
+  double scan_timeout_{};
+  double odom_timeout_{};
   double request_timeout_{};
 
   racer_core::DriveCommand request_;
