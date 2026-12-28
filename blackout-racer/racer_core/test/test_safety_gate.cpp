@@ -5,6 +5,7 @@
 #include <deque>
 #include <limits>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include "racer_core/safety_gate.hpp"
@@ -160,6 +161,23 @@ TEST(SafetyGate, CountsOnThePreviousCommandStillAtWork)
   const auto steady = gate.limit(request, {1.0, 0.0}, {1.0, 0.0}, wall);
   const auto speeding_up = gate.limit(request, {3.0, 0.0}, {1.0, 0.0}, wall);
   EXPECT_LT(speeding_up.linear, steady.linear);
+}
+
+TEST(SafetyGate, StopsWhenANumberIsMissing)
+{
+  const SafetyGate gate;
+  const auto wall = line({5.0, -1.0}, {5.0, 1.0});
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_DOUBLE_EQ(gate.limit({nan, 0.0}, {1.0, 0.0}, {1.0, 0.0}, wall).linear, 0.0);
+  EXPECT_DOUBLE_EQ(gate.limit({1.0, nan}, {1.0, 0.0}, {1.0, 0.0}, wall).linear, 0.0);
+  EXPECT_DOUBLE_EQ(gate.limit({1.0, 0.0}, {1.0, 0.0}, {1.0, nan}, wall).linear, 0.0);
+}
+
+TEST(SafetyGate, RefusesToWorkWithoutBrakes)
+{
+  racer_core::SafetyGateConfig config;
+  config.brake = 0.0;
+  EXPECT_THROW(SafetyGate{config}, std::invalid_argument);
 }
 
 TEST(SafetyGate, SurvivesRandomDriversInASmallRoom)

@@ -33,7 +33,8 @@ struct SafetyGateConfig
 /// is still answering that one, then the new command for `period`, then full braking. If the outline would come too close to an obstacle on the way,
 /// the command is slowed down along the same curve until it fits. The motion is played for the
 /// shortest and the longest latency: in a bend at full speed they end in different places. Because braking was already
-/// checked one step earlier, there is always a safe way out as long as obstacles stand still.
+/// checked one step earlier, there is a safe way out as long as obstacles stand still, the data
+/// are fresh and the next check comes in time. The margin covers small deviations from that.
 class SafetyGate
 {
 public:

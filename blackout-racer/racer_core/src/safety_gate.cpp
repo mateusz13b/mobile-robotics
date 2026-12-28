@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace racer_core
 {
@@ -12,6 +13,17 @@ constexpr double kStep = 0.02;       // s, step of the predicted motion
 constexpr int kSpeedLevels = 20;     // how finely a command is slowed down
 constexpr double kRounding = 1e-9;   // m
 
+bool finite(const DriveCommand & command)
+{
+  return std::isfinite(command.linear) && std::isfinite(command.angular);
+}
+
+/// Whole steps, rounded up: a latency is never taken for shorter than it is.
+long steps(double seconds)
+{
+  return static_cast<long>(std::ceil(seconds / kStep - 1e-6));
+}
+
 double approach(double value, double target, double max_change)
 {
   return value + std::clamp(target - value, -max_change, max_change);
@@ -20,7 +32,13 @@ double approach(double value, double target, double max_change)
 }  // namespace
 
 SafetyGate::SafetyGate(const SafetyGateConfig & config)
-: config_(config) {}
+: config_(config)
+{
+  // Without brakes the predicted motion would never end.
+  if (!(config.brake > 0.0 && config.turn_brake > 0.0)) {
+    throw std::invalid_argument("the safety gate needs brakes greater than zero");
+  }
+}
 
 double SafetyGate::clearance(const Point & point) const
 {
@@ -34,6 +52,8 @@ DriveCommand SafetyGate::limit(
   const DriveCommand & request, const DriveCommand & previous, const DriveCommand & current,
   const std::vector<Point> & obstacles) const
 {
+  if (!finite(request) || !finite(previous) || !finite(current)) {return {};}
+
   // Only what the robot could reach before stopping matters.
   const double top_speed = std::max(
     {std::abs(request.linear), std::abs(previous.linear), std::abs(current.linear)});
@@ -74,8 +94,8 @@ bool SafetyGate::can_stop(
   double heading = 0.0;
 
   // Counted in whole steps, so that rounding cannot add one.
-  const long effect = std::lround(latency / kStep);
-  const long end = effect + std::lround(config_.period / kStep);
+  const long effect = steps(latency);
+  const long end = effect + steps(config_.period);
   for (long step = 0; ; ++step) {
     if (step >= end) {
       if (v == 0.0 && w == 0.0) {return true;}

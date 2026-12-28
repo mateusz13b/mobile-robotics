@@ -141,9 +141,12 @@ TEST(GapFollower, GoesFlatOutOnAStraight)
 
 TEST(GapFollower, SlowsDownInTimeForAWall)
 {
+  // The wall is 1.5 m from the centre; the robot stops when its own radius is left.
   const GapFollowerConfig config;
-  const auto command = GapFollower(config).drive(corridor({}, 1.5).look({}), {1.0, 0.0});
-  EXPECT_LT(command.linear, std::sqrt(2.0 * config.brake * 1.5));
+  const auto command =
+    GapFollower(config).drive(corridor({}, 1.5).look({}), {config.fast, 0.0});
+  EXPECT_LE(command.linear, std::sqrt(2.0 * config.brake * (1.5 - config.radius)));
+  EXPECT_GT(command.linear, 0.5);
 }
 
 TEST(GapFollower, PassesPillarsOnTheOpenSide)
@@ -220,7 +223,9 @@ TEST(Standstill, LeavesADriverAloneWhoGetsAhead)
   Standstill standstill;
   for (double t = 0.0; t < 3.0; t += 0.05) {
     EXPECT_DOUBLE_EQ(standstill.resolve({2.0, 1.0}, {1.0, 0.5}, t).linear, 2.0);
-    EXPECT_DOUBLE_EQ(standstill.resolve({0.0, 0.0}, {0.0, 0.0}, 3.0 + t).linear, 0.0);
+  }
+  for (double t = 3.0; t < 6.0; t += 0.05) {
+    EXPECT_DOUBLE_EQ(standstill.resolve({0.0, 0.0}, {0.0, 0.0}, t).linear, 0.0);
   }
 }
 
