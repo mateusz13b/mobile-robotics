@@ -1,0 +1,29 @@
+/**:
+  ros__parameters:
+    map_resolution: 0.01
+    robot_radius: 0.25
+    safety_margin: 0.05
+    seed: 42
+    num_cabinets: 4
+    num_tables: 4
+    waste_count: 10
+    spawn_x: 2.5
+    spawn_y: 4.5
+    spawn_yaw: 0.0
+    station_x: 2.5
+    station_y: 4.5
+    max_linear_speed: 0.6
+    max_angular_speed: 1.5
+    control_rate: 20.0
+    command_timeout: 0.3
+    initial_mode: auto
+    min_obstacle_gap: 0.15
+    placement_attempts: 300
+    protected_radius: 0.6
+    wheel_radius: 0.06
+    wheel_separation: 0.4
+    container_capacity: 4
+    goal_tolerance: 0.08
+    planner_timeout: 3.0
+    max_plan_expansions: 400000
+    progress_timeout: 8.0

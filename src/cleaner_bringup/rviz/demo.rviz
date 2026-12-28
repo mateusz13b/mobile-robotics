@@ -1,0 +1,117 @@
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+- Class: rviz_common/Views
+  Name: Views
+Visualization Manager:
+  Class: ''
+  Name: root
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 40; 43; 48
+    Frame Rate: 30
+  Displays:
+  - Class: rviz_default_plugins/Map
+    Name: World map
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /map
+      Depth: 1
+      Durability Policy: Transient Local
+      Reliability Policy: Reliable
+      History Policy: Keep Last
+    Alpha: 0.85
+    Color Scheme: map
+    Draw Behind: true
+    Use Timestamp: false
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Obstacles, waste and station
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /world/markers
+      Depth: 1
+      Durability Policy: Transient Local
+      Reliability Policy: Reliable
+      History Policy: Keep Last
+  - Class: rviz_default_plugins/RobotModel
+    Name: Cleaner URDF
+    Enabled: true
+    Value: true
+    Description Source: Topic
+    Description Topic:
+      Value: /robot_description
+      Depth: 1
+      Durability Policy: Transient Local
+      Reliability Policy: Reliable
+      History Policy: Keep Last
+    TF Prefix: ''
+    Visual Enabled: true
+    Collision Enabled: false
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: Planned route
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /planned_path
+      Depth: 1
+      Durability Policy: Transient Local
+      Reliability Policy: Reliable
+      History Policy: Keep Last
+    Color: 70; 220; 170
+    Line Style: Billboards
+    Line Width: 0.035
+    Pose Style: None
+    Alpha: 1
+    Buffer Length: 1
+  Tools:
+  - Class: rviz_default_plugins/Interact
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/Select
+  - Class: rviz_default_plugins/FocusCamera
+  - Class: rviz_default_plugins/SetGoal
+    Topic:
+      Value: /goal_pose
+      Depth: 10
+      Durability Policy: Volatile
+      Reliability Policy: Reliable
+      History Policy: Keep Last
+    Single click: false
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Name: Current View
+      Target Frame: map
+      Distance: 15.5
+      Pitch: 1.2
+      Yaw: 4.7
+      Focal Point:
+        X: 7.3
+        Y: 5.0
+        Z: 0
+      Near Clip Distance: 0.01
+      Focal Shape Fixed Size: false
+      Focal Shape Size: 0.03
+    Saved:
+    - Class: rviz_default_plugins/Orbit
+      Name: Follow cleaner
+      Target Frame: base_link
+      Distance: 4.0
+      Pitch: 0.9
+      Yaw: 4.7
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0.07
+      Focal Shape Fixed Size: false
+      Focal Shape Size: 0.03
+Window Geometry:
+  Width: 1600
+  Height: 980
+  X: 60
+  Y: 40
+  Hide Left Dock: false
+  Hide Right Dock: false
