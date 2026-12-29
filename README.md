@@ -11,8 +11,8 @@ noticed nothing. It has to find out by itself that it was kidnapped, and where i
 The filter of this project (left) finds both at once and keeps both in mind. For 4 s it is too sure of the wrong one;
 in the corridor it sees the difference and corrects itself.*
 
-**Result so far:** on 40 kidnappings in 8 tuning buildings it found itself 40 times, typically within 2 s. The best of three
-AMCL set-ups managed 17 on the same recordings. The final exam in 20 unseen buildings is still running.
+**Result:** kidnapped 100 times in 20 buildings it had never seen, it found itself 100 times, typically within 2 s. AMCL,
+the localization that comes with Nav2, managed 37 on the same recordings.
 
 - **A particle filter** in plain C++ that doubts itself and searches the whole map when what it sees stops fitting.
 - **Buildings from a number**, with twin rooms that a lidar cannot tell apart from inside.
@@ -25,15 +25,34 @@ C++17, ROS 2 Jazzy, Gazebo Harmonic, SLAM Toolbox, Nav2.
 
 ## Results
 
+The final exam, buildings 2000 to 2019 with five kidnappings each:
+
+| 100 kidnappings | Found itself | In twin rooms | Time, median (longest) | Error, median | Sure but wrong |
+| --- | --- | --- | --- | --- | --- |
+| **This project** | **100 of 100** | 25 of 25 | 2.1 s (12.0) | 3.9 cm | 0.2 s |
+| AMCL as Nav2 ships it | 37 of 100 | 6 of 25 | 28.3 s (59.4) | 7.7 cm | 5.6 s |
+| AMCL with recovery | 33 of 100 | 7 of 25 | 23.4 s (54.6) | 8.0 cm | 5.4 s |
+
+The goal was written down before: at least 95 of 100, and no fewer than the best AMCL. The exam ran with commit
+`f04db1f`; [exam.csv](kidnapped-robot/docs/exam.csv) lists every kidnapping.
+
 A robot has **found itself** when its estimate stays within 0.5 m and 15 degrees of the truth for 5 s, starting no later
 than 60 s after the kidnapping. **Sure but wrong** is how long, on average per kidnapping, a localization trusted an
 estimate that was further off than that. AMCL counts as sure below a standard deviation of 0.5 m, this filter says it
 itself.
 
+**The worst case** was in building 2003. The robot was put into one of two twin rooms. The filter took 6 s to notice, then
+was sure of the other twin for almost 6 s, and corrected itself on the way out. In the other 99 kidnappings it was never
+sure of a wrong place for more than 0.8 s. AMCL was for more than 5 s in about a third of them.
+
+**One building was recorded twice.** The first recording of building 2012 lacked the position of the lidar on the robot
+for its first 9 s, so the replays of all three localizations were void. It was recorded again with the same code, map and
+places. Without it the result is 95 of 95 against 35 and 31.
+
 **Is AMCL treated fairly?** With the settings Nav2 ships, AMCL never throws in random particles, so it is not made to
 recover (`recovery_alpha_slow` and `recovery_alpha_fast` are 0). It is therefore also run with the values its
 documentation recommends, 0.001 and 0.1. A third version with that, 10000 particles and updates as frequent as those of
-this filter did worse on the tuning buildings, because it settled on a wrong place sooner, and is left out of the exam:
+this filter did worse on the tuning buildings, because it settled on a wrong place sooner, and was left out of the exam:
 
 | 40 kidnappings, tuning buildings 10 to 17 | Found itself | In twin rooms | Time, median (longest) | Sure but wrong |
 | --- | --- | --- | --- | --- |
@@ -101,7 +120,7 @@ void and repeated: in the first comparison AMCL lost up to 11 s that way and loo
 
 **Buildings.** Two corridors, three rows of rooms with doors and furniture, and a passage; 14 to 20 m wide. In 60% of the rows
 two rooms are twins: same size, door and furniture. The same number always gives the same building. Numbers 0 to 999 are
-for tuning, 2000 to 2019 are the exam and are refused without `--exam`.
+for tuning; 2000 to 2019 were the exam and are refused without `--exam`.
 
 ## Limits
 
