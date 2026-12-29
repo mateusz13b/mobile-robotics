@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Write the world, the exact map and the description of a random building."""
+import argparse
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from kidnap_sim.building import parse_seed, write_building
+
+
+def seed(text):
+    try:
+        return parse_seed(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(error) from None
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--seed', type=seed, required=True)
+parser.add_argument('--out', type=Path, default=Path(), metavar='DIR')
+arguments = parser.parse_args()
+template = Path(get_package_share_directory('kidnap_sim'), 'worlds', 'empty_floor.sdf')
+_, path = write_building(arguments.seed, template, arguments.out)
+print(path)

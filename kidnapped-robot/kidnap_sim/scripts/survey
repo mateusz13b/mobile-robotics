@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""
+Drive through a building, let SLAM Toolbox map it and compare the map with the exact one.
+
+Somebody who knows the building steers the robot: the way comes from the exact map and the true
+pose. SLAM Toolbox gets only the lidar and the odometry.
+"""
+import argparse
+import math
+from pathlib import Path
+import sys
+import time
+
+from geometry_msgs.msg import Twist
+from kidnap_sim.building import generate, parse_seed
+from kidnap_sim.mapping import compare, write_map
+from kidnap_sim.route import Steering, tour
+from kidnap_sim.simulation import isolate, Launch
+from nav_msgs.msg import OccupancyGrid, Odometry
+import numpy as np
+import rclpy
+from rclpy.qos import DurabilityPolicy, QoSProfile
+
+SPEED = 0.7  # m/s
+SETTLE = 8.0  # s of simulation at the end, longer than SLAM Toolbox takes to update its map
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seed', type=parse_seed, required=True)
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--rate', type=float, default=3.0, help='times real time at most')
+    parser.add_argument('--domain', type=int, default=60)
+    arguments = parser.parse_args()
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    building = generate(arguments.seed)
+    path = arguments.out / f'survey_{building.seed}'
+    steering = Steering(tour(building), SPEED)
+
+    isolate(arguments.domain)
+    with (Launch(path.with_suffix('.gazebo.log'), 'kidnap_sim', 'building.launch.py',
+                 seed=building.seed, headless='true', rate=arguments.rate) as simulation,
+          Launch(path.with_suffix('.slam.log'), 'slam_toolbox', 'online_async_launch.py') as slam):
+        rclpy.init()
+        node = rclpy.create_node('survey')
+        latest = {}
+        node.create_subscription(
+            OccupancyGrid, 'map', lambda m: latest.update(map=m),
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        motors = node.create_publisher(Twist, 'cmd_vel', 10)
+
+        def on_truth(message):
+            p, q, stamp = (
+                message.pose.pose.position, message.pose.pose.orientation, message.header.stamp)
+            now = latest['time'] = stamp.sec + stamp.nanosec * 1e-9
+            command = Twist()
+            if 'map' not in latest:
+                pass  # SLAM Toolbox must see the start
+            elif steering.done:
+                latest.setdefault('done', now)
+            else:
+                command.linear.x, command.angular.z = steering.command(
+                    p.x, p.y, 2 * math.atan2(q.z, q.w))
+            motors.publish(command)
+
+        node.create_subscription(Odometry, 'ground_truth', on_truth, 10)
+        begin = time.monotonic()
+        while 'done' not in latest or latest['time'] < latest['done'] + SETTLE:
+            rclpy.spin_once(node, timeout_sec=0.1)
+            if simulation.ended or slam.ended:
+                sys.exit(f'a launch file ended early, see {path}.*.log')
+            if time.monotonic() > begin + 60 and 'map' not in latest:
+                sys.exit(f'no map after a minute, see {path}.*.log')
+            if time.monotonic() > begin + 540:
+                sys.exit(f'too slow, stopped at point {steering.at} of {len(steering.points)}')
+        node.destroy_node()
+        rclpy.shutdown()
+
+    info = latest['map'].info
+    grid = np.array(latest['map'].data, np.int16).reshape(info.height, info.width)
+    origin = info.origin.position.x, info.origin.position.y
+    write_map(path, grid, info.resolution, origin)
+    quality = compare(building, grid, info.resolution, origin)
+    print(f'SURVEY seed={building.seed} time={latest["done"]:.0f} s simulated, '
+          f'{time.monotonic() - begin:.0f} s real; off by {quality.median * 100:.1f} cm (median), '
+          f'{quality.worst * 100:.1f} cm (99%); {quality.walls:.0%} of the walls seen')
+    print(path.with_suffix('.yaml'))
+
+
+main()

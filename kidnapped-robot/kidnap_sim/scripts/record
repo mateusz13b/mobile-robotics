@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""
+Kidnap the robot again and again while it wanders and record what its sensors say.
+
+All localizations are judged on the same recordings. The robot wanders by lidar alone, so it drives
+the same whether it knows where it is or not.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+import random
+import subprocess
+import sys
+import time
+
+from geometry_msgs.msg import Twist
+from kidnap_sim.building import EXAM, generate, parse_seed
+from kidnap_sim.simulation import end_group, isolate, Launch
+from nav_msgs.msg import Odometry
+import rclpy
+from ros_gz_interfaces.srv import SetEntityPose
+
+FIRST = 20.0  # s of simulation at the known start before the first kidnapping
+EPISODE = 70.0  # s from one kidnapping to the next: 60 to find itself, 5 to prove it, 5 spare
+TOPICS = '/scan', '/odom', '/tf', '/tf_static', '/ground_truth'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seed', type=parse_seed, required=True)
+    parser.add_argument('--kidnappings', type=int, default=3)
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--rate', type=float, default=4.0, help='times real time at most')
+    parser.add_argument('--domain', type=int, default=61)
+    parser.add_argument('--exam', action='store_true', help='allow the buildings of the exam')
+    arguments = parser.parse_args()
+    if arguments.seed in EXAM and not arguments.exam:
+        parser.error('this building is kept for the final exam; only --exam allows it')
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    building = generate(arguments.seed)
+    rng = random.Random(f'kidnap {building.seed}')
+    places = [building.random_pose(rng) for _ in range(arguments.kidnappings)]
+    path = arguments.out / f'drive_{building.seed}'
+    if path.exists():
+        parser.error(f'{path} exists already')
+
+    isolate(arguments.domain)
+    with Launch(f'{path}.gazebo.log', 'kidnap_sim', 'building.launch.py', seed=building.seed,
+                headless='true', rate=arguments.rate) as simulation:
+        rclpy.init()
+        node = rclpy.create_node('record')
+        poses, requests, events = [], [], []
+        node.create_subscription(Odometry, 'ground_truth', poses.append, 100)
+        node.create_subscription(Twist, 'cmd_vel', requests.append, 100)
+        carry = node.create_client(SetEntityPose, '/world/building/set_pose')
+
+        def spin(condition, timeout, what):
+            end = time.monotonic() + timeout
+            while not condition():
+                rclpy.spin_once(node, timeout_sec=0.1)
+                if simulation.ended or time.monotonic() > end:
+                    sys.exit(f'failed: {what}, see {path}.*.log')
+
+        def now():
+            stamp = poses[-1].header.stamp
+            return stamp.sec + stamp.nanosec * 1e-9
+
+        spin(lambda: poses and carry.service_is_ready(), 60, 'waiting for the simulation')
+        with open(f'{path}.bag.log', 'w') as log:
+            bag = subprocess.Popen(
+                ['ros2', 'bag', 'record', '--use-sim-time', '-s', 'mcap', '-o', str(path), *TOPICS],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                start_new_session=True)
+        try:
+            # /ground_truth has this node already; the second listener is the recorder.
+            spin(lambda: node.count_subscribers('ground_truth') >= 2, 30, 'starting to record')
+            with Launch(f'{path}.wander.log', 'kidnap_sim', 'wander.launch.py'):
+                spin(lambda: requests, 30, 'waiting for the driver')
+                begin = now()
+                for i, (x, y, heading) in enumerate(places):
+                    at = begin + FIRST + i * EPISODE
+                    spin(lambda: now() >= at, 300, 'driving')
+                    request = SetEntityPose.Request()
+                    request.entity.name = 'rover'
+                    request.entity.type = request.entity.MODEL
+                    request.pose.position.x, request.pose.position.y = x, y
+                    request.pose.position.z = 0.02
+                    request.pose.orientation.z = math.sin(heading / 2)
+                    request.pose.orientation.w = math.cos(heading / 2)
+                    reply = carry.call_async(request)
+                    spin(reply.done, 10, 'kidnapping')
+                    spin(lambda: math.dist((poses[-1].pose.pose.position.x,
+                                            poses[-1].pose.pose.position.y), (x, y)) < 0.3,
+                         10, 'arriving after the kidnapping')
+                    events.append({'time': now(), 'pose': [x, y, heading],
+                                   'space': building.space_at(x, y)})
+                end = begin + FIRST + len(places) * EPISODE
+                spin(lambda: now() >= end, 300, 'driving')
+        finally:
+            end_group(bag.pid)
+            bag.wait()
+        node.destroy_node()
+        rclpy.shutdown()
+
+    track = [(p.header.stamp.sec + p.header.stamp.nanosec * 1e-9,
+              p.pose.pose.position.x, p.pose.pose.position.y) for p in poses]
+    borders = [begin, *(e['time'] for e in events), end]
+    parts = []
+    for first, last in zip(borders, borders[1:]):
+        part = [p for p in track if first <= p[0] < last]
+        way = sum(math.dist(p[1:], q[1:]) for p, q in zip(part, part[1:]))
+        spaces = []
+        for _, x, y in part:
+            name = building.space_at(x, y)
+            if name and name not in spaces:
+                spaces.append(name)
+        parts.append((way, spaces))
+        print(f'{last - first:.0f} s, {way:.0f} m through {" ".join(spaces)}')
+    Path(f'{path}.json').write_text(json.dumps({
+        'seed': building.seed, 'start': building.start, 'begin': begin, 'end': end,
+        'kidnappings': events, 'metres': [round(way, 1) for way, _ in parts]}) + '\n')
+    print(f'{path}.json')
+
+
+main()

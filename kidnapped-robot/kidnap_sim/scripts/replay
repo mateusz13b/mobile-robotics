@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Play a recorded drive to a localization and judge what it makes of every kidnapping."""
+import argparse
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from geometry_msgs.msg import PoseWithCovarianceStamped
+from kidnap_sim.judge import compose, judge, Stamped
+from kidnap_sim.simulation import end_group, isolate, Launch
+from nav_msgs.msg import Odometry
+import rclpy
+from rosbag2_interfaces.srv import Resume
+from tf2_msgs.msg import TFMessage
+
+LOCALIZATIONS = {
+    'amcl': ('amcl.launch.py', {}),
+    # The values the AMCL documentation recommends for recovery.
+    'amcl_recovery': ('amcl.launch.py', {'alpha_slow': 0.001, 'alpha_fast': 0.1}),
+}
+SURE = 0.5  # m, standard deviation of the position
+CONNECT = 2.0  # s of real time for everybody to find the player before it plays
+
+
+def planar(position, orientation):
+    return position.x, position.y, 2 * math.atan2(orientation.z, orientation.w)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('drive', type=Path, help='the .json file of a drive')
+    parser.add_argument('--map', type=Path, required=True)
+    parser.add_argument('--with', dest='name', choices=LOCALIZATIONS, required=True)
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--rate', type=float, default=4.0)
+    parser.add_argument('--domain', type=int, default=62)
+    parser.add_argument('--run', type=int, default=1, help='number of the repetition')
+    arguments = parser.parse_args()
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    drive = json.loads(arguments.drive.read_text())
+    path = arguments.out / f'{arguments.drive.stem}_{arguments.name}_{arguments.run}'
+    launch, options = LOCALIZATIONS[arguments.name]
+
+    isolate(arguments.domain)
+    with Launch(f'{path}.log', 'kidnap_sim', launch, map=arguments.map.resolve(),
+                **options) as localization:
+        rclpy.init()
+        node = rclpy.create_node('replay')
+        latest = {}
+        truth, estimates = [], []
+
+        def on_tf(message):
+            for t in message.transforms:
+                if t.header.frame_id == 'map' and t.child_frame_id == 'odom':
+                    latest['correction'] = planar(t.transform.translation, t.transform.rotation)
+
+        def on_belief(message):
+            c = message.pose.covariance
+            latest['sure'] = math.sqrt(max(c[0], c[7], 0.0)) < SURE
+
+        def on_odom(message):
+            latest['odom'] = planar(message.pose.pose.position, message.pose.pose.orientation)
+
+        def on_truth(message):
+            now = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+            truth.append(Stamped(
+                now, *planar(message.pose.pose.position, message.pose.pose.orientation)))
+            if 'correction' in latest and 'odom' in latest:
+                # The map begins at the start of the survey.
+                pose = compose(drive['start'], compose(latest['correction'], latest['odom']))
+                estimates.append(Stamped(now, *pose, latest.get('sure', False)))
+
+        node.create_subscription(TFMessage, 'tf', on_tf, 100)
+        node.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', on_belief, 10)
+        node.create_subscription(Odometry, 'odom', on_odom, 100)
+        node.create_subscription(Odometry, 'ground_truth', on_truth, 100)
+
+        def wait(condition, what):
+            deadline = time.monotonic() + 30
+            while not condition():
+                rclpy.spin_once(node, timeout_sec=0.1)
+                if localization.ended or time.monotonic() > deadline:
+                    sys.exit(f'timed out waiting for {what}, see {path}.*log')
+
+        wait(lambda: node.count_subscribers('scan'), 'the localization')
+        with open(f'{path}.play.log', 'w') as log:
+            bag = subprocess.Popen(
+                ['ros2', 'bag', 'play', str(arguments.drive.with_suffix('')), '--clock', '100',
+                 '--rate', str(arguments.rate), '--disable-keyboard-controls', '--start-paused'],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                start_new_session=True)
+        try:
+            # Whoever finds the player late misses the start and takes a later place for it.
+            resume = node.create_client(Resume, '/rosbag2_player/resume')
+            wait(lambda: resume.service_is_ready() and node.count_publishers('scan'), 'the player')
+            connected = time.monotonic() + CONNECT
+            wait(lambda: time.monotonic() > connected, 'the others')
+            wait(resume.call_async(Resume.Request()).done, 'the start')
+            while bag.poll() is None:
+                rclpy.spin_once(node, timeout_sec=0.1)
+                if localization.ended:
+                    sys.exit(f'the localization ended early, see {path}.log')
+        finally:
+            end_group(bag.pid)
+            bag.wait()
+        node.destroy_node()
+        rclpy.shutdown()
+
+    if not estimates or estimates[0].time > drive['begin']:
+        sys.exit(f'void: the localization missed the start of {arguments.drive.stem}')
+    Path(f'{path}.csv').write_text('time,x,y,heading,est_x,est_y,est_heading,sure\n' + ''.join(
+        f'{t.time:.2f},{t.x:.3f},{t.y:.3f},{t.heading:.4f},'
+        f'{e.x:.3f},{e.y:.3f},{e.heading:.4f},{int(e.sure)}\n'
+        for t, e in zip(truth[len(truth) - len(estimates):], estimates)))
+    begins = [k['time'] for k in drive['kidnappings']]
+    before = judge(truth, estimates, drive['begin'], begins[0])
+    print(f'{arguments.name} seed={drive["seed"]} poses={len(truth)}: before the first kidnapping '
+          f'{"right" if before.recovered else "WRONG"}, off by {before.error * 100:.1f} cm')
+    verdicts = []
+    for event, end in zip(drive['kidnappings'], [*begins[1:], drive['end']]):
+        v = judge(truth, estimates, event['time'], end)
+        verdicts.append({'space': event['space'], **vars(v)})
+        found = (f'found after {v.seconds:.1f} s, off by {v.error * 100:.1f} cm'
+                 if v.recovered else 'LOST')
+        print(f'  to {event["space"]}: {found}; sure but wrong for {v.sure_but_wrong:.0f} s')
+    Path(f'{path}.json').write_text(json.dumps({
+        'name': arguments.name, 'run': arguments.run, 'seed': drive['seed'], 'before': vars(before),
+        'verdicts': verdicts}) + '\n')
+
+
+main()
