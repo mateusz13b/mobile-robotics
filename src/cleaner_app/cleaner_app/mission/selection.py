@@ -40,7 +40,9 @@ def choose_target(grid,pose,waste,excluded_ids=(),radius=.30,pickup_distance=.35
     for item in items:
         if best and math.hypot(item.x-pose.x,item.y-pose.y)-approach_limit>=best.pathdistance:
             break
-        if attempts>=max_plans or time.monotonic()>=deadline:
+        # The budget limits the search for something nearer, not for the first target: a slow
+        # computer must not make rubbish look unreachable.
+        if best and (attempts>=max_plans or time.monotonic()>=deadline):
             break
         row,col=grid.world_to_cell(item.x,item.y)
         cells=math.ceil(approach_limit/grid.resolution)
@@ -61,10 +63,10 @@ def choose_target(grid,pose,waste,excluded_ids=(),radius=.30,pickup_distance=.35
             if all(math.dist(point,other)>=.10 for other in selected): selected.append(point)
             if len(selected)>=3: break
         for point in selected:
-            if attempts>=max_plans or time.monotonic()>=deadline: break
             attempts+=1
+            limit=max(.02,min(2.,deadline-time.monotonic())) if best else 60.
             try:
-                route=plan_path(grid,start,point,radius,timeout=max(.02,min(2.,deadline-time.monotonic())))
+                route=plan_path(grid,start,point,radius,grid.occupied.size,limit)
             except PlanningError:
                 continue
             candidate=Target(item.id,point,route.distance)

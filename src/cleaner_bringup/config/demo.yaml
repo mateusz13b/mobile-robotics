@@ -24,8 +24,8 @@
     wheel_separation: 0.4
     container_capacity: 4
     goal_tolerance: 0.08
-    planner_timeout: 3.0
-    max_plan_expansions: 400000
+    planner_timeout: 20.0
+    max_plan_expansions: 2000000  # more than the map has cells
     progress_timeout: 8.0
     pickup_distance: 0.35
     station_radius: 0.15

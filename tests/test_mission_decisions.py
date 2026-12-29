@@ -33,6 +33,15 @@ def test_excluded_target_cannot_be_selected_again():
         choose_target(grid,Pose2D(2.5,2.5,0.),[WasteItem(7,'glass',3.,2.5,.04)],excluded_ids=(7,))
 
 
+def test_slow_computer_does_not_make_waste_unreachable():
+    occupied=np.zeros((400,400),dtype=bool)
+    occupied[:300,200]=True
+    grid=GridMap(occupied,.02)
+    items=[WasteItem(1,'glass',7.,1.,.04),WasteItem(2,'glass',7.,2.,.04)]
+    chosen=choose_target(grid,Pose2D(1.,1.,0.),items,radius=.30,pickup_distance=.35,timeout=1e-6)
+    assert chosen.waste_id in (1,2)
+
+
 def test_mission_decisions_preserve_partial_final_return():
     ledger=InventoryStore([WasteItem(1,'plastic',1.1,1.,.03)],capacity=4,station=(1.,1.))
     ledger.update_robot(Pose2D(1.,1.,0.),0.,0.,0.,'auto')

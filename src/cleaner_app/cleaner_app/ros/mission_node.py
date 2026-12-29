@@ -25,6 +25,9 @@ from cleaner_app.world.grid import GridMap
 from cleaner_app.ros.common import latched_qos, parameter, quaternion, yaw_of
 
 
+REJECTION_PATIENCE=20.  # s
+
+
 class MissionNode(Node):
     def __init__(self):
         super().__init__('mission_node')
@@ -48,6 +51,7 @@ class MissionNode(Node):
         self.nav_future=None; self.nav_handle=None; self.nav_result=None
         self.nav_token=-1; self.nav_started=0.; self.returning=False
         self.operation=None; self.operation_future=None; self.operation_started=0.; self.next_operation=0.
+        self.rejected_since=None
         self.mode_future=None; self.mode_started=0.; self.wait_started=time.monotonic()
         self.last_marker=0.; self.last_status=None
         self.navigation=ActionClient(self,NavigateToPose,'/navigate_to_pose')
@@ -124,7 +128,7 @@ class MissionNode(Node):
                 response.success=False; response.message='Control service is not ready'
                 return response
             self.cancel_pending(); self.controller.start()
-            self.excluded.clear(); self.retries.clear(); self.target_id=-1
+            self.excluded.clear(); self.retries.clear(); self.target_id=-1; self.rejected_since=None
             self.controller.transition('WAITING_FOR_AUTO','Explicit start requested; selecting auto mode')
             self.mode_future=self.mode_client.call_async(SetMode.Request(mode='auto'))
             self.mode_started=time.monotonic(); self.wait_started=self.mode_started
@@ -200,7 +204,15 @@ class MissionNode(Node):
             if not self.nav_future.done(): return
             handle=self.nav_future.result(); self.nav_future=None
             if not handle.accepted:
-                self.navigation_failure('Navigation goal rejected'); return
+                # Targets are chosen to be valid, so navigation is probably still waiting for
+                # its map. Only a lasting rejection counts against the target.
+                now=time.monotonic()
+                if self.rejected_since is None: self.rejected_since=now
+                if now-self.rejected_since<REJECTION_PATIENCE:
+                    self.controller.transition('SELECTING','Navigation is not ready yet')
+                else: self.navigation_failure('Navigation goal rejected')
+                return
+            self.rejected_since=None
             self.nav_handle=handle; self.nav_result=handle.get_result_async()
         if self.nav_result is not None and self.nav_result.done():
             result=self.nav_result.result().result
@@ -310,6 +322,7 @@ class MissionNode(Node):
                    self.controller.running,None if inventory is None else inventory.revision)
         if force or signature!=self.last_status:
             self.last_status=signature
+            self.get_logger().info(f'{self.controller.state}: {self.controller.message}')
             msg=MissionStatus(); msg.header.frame_id='map'; msg.header.stamp=self.get_clock().now().to_msg()
             msg.state=self.controller.state; msg.message=self.controller.message
             msg.target_waste_id=self.target_id; msg.running=self.controller.running; msg.skipped=len(self.excluded)
