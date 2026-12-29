@@ -33,7 +33,7 @@ Python, ROS 2 Humble, RViz. The algorithms have no ROS in them and are unit test
 | Rubbish skipped | none |
 
 These houses were not used while the robot was being improved; the goal, all 20 clean, was set before. They were cleaned
-once, with commit `ef2502a`; [houses.csv](docs/houses.csv) lists every one.
+once, with commit `471a5b2`; [houses.csv](docs/houses.csv) lists every one.
 
 A house is **clean** when all ten items are unloaded at the station, none was skipped and the robot touched nothing.
 The furniture and the rubbish stand somewhere else in every house; the walls are the same. Repeat it with:
