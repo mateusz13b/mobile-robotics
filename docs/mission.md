@@ -1,6 +1,6 @@
 # Autonomous cleaning mission
 
-Stage 4 is under implementation and review. This document describes the mission contract; it does not claim that the full-mission acceptance checks have passed yet.
+How the mission is started, interrupted and observed.
 
 ## Start a cleaning session
 
@@ -31,7 +31,7 @@ The execution policy option applies only to this PowerShell process. It does not
 
 The mission selects a reachable rubbish target and delegates movement to the existing navigation action. The world validates collection and unloading; arriving at a navigation goal does not by itself remove rubbish or change the container.
 
-The default world has a finite set of **10 rubbish items** and a container capacity of **4**. Rubbish is not automatically replenished during this mission. The intended complete run unloads **4, 4 and 2** items, then stops with no rubbish remaining and an empty container. A final partial container is returned to the station too.
+The default world has a finite set of **10 rubbish items** and a container capacity of **4**. Rubbish is not automatically replenished during this mission. A complete run unloads **4, 4 and 2** items, then stops with no rubbish remaining and an empty container. A final partial container is returned to the station too.
 
 The mission must handle an unreachable target, failed navigation and changes of control ownership without repeatedly driving toward a failed target. It reports its state through `/mission/status`; authoritative world counts and unload history are published through `/world/inventory`.
 
@@ -68,7 +68,3 @@ ros2 topic echo --once /world/inventory
 ```
 
 The inventory is the source of truth for remaining rubbish, container contents and unloading history. Use it together with mission state when checking completion. Do not infer completion from an empty planned path or from one `Goal reached` message.
-
-## Acceptance evidence
-
-The final review will record the finite 10-item run, the 4/4/2 unload history, the final empty container, pause/resume and manual interruption. Until that evidence is recorded, the historical verification report applies to stages 1–3 only.

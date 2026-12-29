@@ -1,4 +1,4 @@
-"""Navigate to a single map pose; mission selection/collection is a later stage."""
+"""Navigate to a single map pose."""
 from __future__ import annotations
 
 from dataclasses import dataclass

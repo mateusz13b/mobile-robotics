@@ -48,7 +48,7 @@ flowchart LR
 | `/control/set_mode` | `cleaner_interfaces/srv/SetMode` | Select `auto`, `manual` or `stop` |
 | `/control/stop` | `std_srvs/srv/Trigger` | Latch STOP mode |
 | `/control/mode` | `std_msgs/msg/String` | Current command mode |
-| `/robot_status` | `cleaner_interfaces/msg/RobotStatus` | Robot and placeholder container state |
+| `/robot_status` | `cleaner_interfaces/msg/RobotStatus` | Robot state and container load |
 | `/navigation/status` | `std_msgs/msg/String` | Navigation state |
 | `/planned_path` | `nav_msgs/msg/Path` | Planned path for visualization |
 
@@ -62,7 +62,7 @@ Selecting a mode invalidates old commands. A stale velocity times out after the 
 - Map/image indexing is converted at one boundary instead of scattered image flips.
 - `map`, robot body frames and sensor/model frames have explicit TF relationships.
 
-The model, collision footprint and planner use the same robot dimensions. The simulator remains a kinematic model; physical wheel dynamics and Gazebo are outside stages 1–3.
+The model, collision footprint and planner use the same robot dimensions. The simulator remains a kinematic model; there are no physical wheel dynamics and no Gazebo.
 
 ## Navigation contract
 
@@ -91,9 +91,9 @@ The generator takes a seed and geometric constraints. It checks full obstacle fo
 
 A bounded number of attempts prevents an impossible placement request from hanging. A clear result reports whether the requested world can be produced; generation must not silently claim connectivity that was not checked.
 
-## Cleaning mission (stage 4 under review)
+## Cleaning mission
 
-Stage 4 adds mission state above goal navigation: choose a reachable rubbish target, navigate, validate pickup, update container contents, return to a reachable unloading pose, unload and resume. World state is authoritative for rubbish removal and container accounting. These mission transitions are not implemented as hidden side effects of the route planner.
+The mission sits above goal navigation: choose a reachable rubbish target, navigate, validate pickup, update container contents, return to a reachable unloading pose, unload and resume. World state is authoritative for rubbish removal and container accounting. These mission transitions are not implemented as hidden side effects of the route planner.
 
 ```mermaid
 flowchart LR
@@ -107,7 +107,7 @@ flowchart LR
 
 The mission owns target selection and orchestration. The world owns rubbish identities, container contents and unloading history. `cleaner_interfaces/msg/Inventory` exposes `revision`, `load`, `capacity`, `collected_total`, `unloaded_total`, `remaining`, `unload_count`, `carried_ids` and `unload_history`.
 
-Collection and unloading services use an `operation_id` for retry identity and return the resulting inventory. Retrying an applied operation must not collect the same item twice or unload a later batch. The full-mission review checks these world transactions independently from route planning.
+Collection and unloading services use an `operation_id` for retry identity and return the resulting inventory. Retrying an applied operation must not collect the same item twice or unload a later batch. The tests check these world transactions independently from route planning.
 
 `cleaner_interfaces/msg/MissionStatus` reports mission state, message, target rubbish ID, collection counts, load/capacity, skipped count and whether the mission is running. A completed navigation action is one input to the mission; it is not itself a successful pickup or unload.
 
