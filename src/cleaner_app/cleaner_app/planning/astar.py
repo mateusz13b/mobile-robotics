@@ -18,6 +18,29 @@ class PlanResult:
     expanded: int
 
 
+def _straighten(grid, points, radius):
+    """Replace runs of points by straight lines the robot can drive.
+
+    A binary search for a far visible point needs few checks per line, so the whole path is
+    straightened however long it is. Every line is checked with the footprint. The radius should
+    keep the tracking reserve, or a line could hug a wall.
+    """
+    path, index = [points[0]], 0
+    while index < len(points)-1:
+        visible, hidden = index+1, len(points)
+        step = 1
+        while visible+step < hidden:
+            if grid.segment_is_free(points[index],points[visible+step],radius):
+                visible += step
+                step = min(2*step,max(1,(hidden-visible)//2))
+            else:
+                hidden = visible+step
+                step = max(1,(hidden-visible)//2)
+        path.append(points[visible])
+        index = visible
+    return path
+
+
 def plan_path(grid, start, goal, radius=0.30, max_expansions=400000, timeout=3.0):
     if max_expansions < 1 or timeout <= 0 or not math.isfinite(timeout):
         raise ValueError('Planning budgets must be positive')
@@ -80,33 +103,7 @@ def plan_path(grid, start, goal, radius=0.30, max_expansions=400000, timeout=3.0
             reduced.append(points[-1])
             if not all(grid.segment_is_free(a,b,radius) for a,b in zip(reduced,reduced[1:])):
                 raise PlanningError('Route segment lacks continuous footprint clearance')
-            # Greedy line-of-sight smoothing removes centimetre-scale staircases.
-            # Every shortcut is checked using the same continuous disk footprint.
-            # The original validated remainder is retained if smoothing runs out
-            # of its bounded budget, so a safe path never depends on completion.
-            smoothed=[reduced[0]]
-            index=0
-            checks=0
-            smooth_deadline=min(deadline,time.monotonic()+.75)
-            while index < len(reduced)-1:
-                candidate=len(reduced)-1
-                while candidate>index+1:
-                    if checks>=1024 or time.monotonic()>smooth_deadline:
-                        smoothed.extend(reduced[index+1:])
-                        index=len(reduced)-1
-                        break
-                    checks+=1
-                    # Preserve the tracking reserve in every LOS shortcut too.
-                    # Checking only the nominal footprint here would let a
-                    # shortcut hug a wall, undoing the safer A* lattice margin.
-                    if grid.segment_is_free(reduced[index],reduced[candidate],
-                                            radius+min(.02,2*grid.resolution)):
-                        break
-                    candidate-=1
-                if index==len(reduced)-1:
-                    break
-                smoothed.append(reduced[candidate])
-                index=candidate
+            smoothed = _straighten(grid,reduced,radius+min(.02,2*grid.resolution))
             return PlanResult(smoothed, sum(math.dist(a,b) for a,b in zip(smoothed,smoothed[1:])), expanded)
         row, col = cell
         for dr, dc, step in directions:

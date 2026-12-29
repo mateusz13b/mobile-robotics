@@ -3,12 +3,16 @@ import math
 from cleaner_app.robot.kinematics import Twist2D, wrap_angle
 
 
+CORNER = .02  # m; how close to pass a corner, the reserve the planner keeps for tracking
+ALIGNED = .05  # rad; the robot turns on the spot while its heading is further off
+
+
 class PathFollower:
     """Stop-turn-drive follower with bounded speeds and tracking correction.
 
     The route consists of collision-checked straight segments. Translating only
-    after closely aligning avoids cutting inside a corner. A small proportional
-    correction during translation removes drift; the ROS executor validates the
+    after aligning avoids cutting inside a corner. A small proportional
+    correction during translation removes the rest; the ROS executor validates the
     resulting short arc against the inflated map before forwarding commands.
     """
 
@@ -40,7 +44,7 @@ class PathFollower:
             distance = math.hypot(target[0]-pose.x,target[1]-pose.y)
             # Tight tolerance at corners prevents jumping across an obstacle;
             # the configured tolerance applies only to the final target.
-            tolerance = self.tolerance if self.index == len(self.path)-1 else min(.008,self.tolerance)
+            tolerance = self.tolerance if self.index == len(self.path)-1 else min(CORNER,self.tolerance)
             if distance > tolerance:
                 break
             self.index += 1
@@ -50,6 +54,6 @@ class PathFollower:
         heading = math.atan2(target[1]-pose.y,target[0]-pose.x)
         error = wrap_angle(heading-pose.yaw)
         angular = max(-self.max_angular,min(self.max_angular,3.0*error))
-        if abs(error) > .01:
+        if abs(error) > ALIGNED:
             return Twist2D(0.0,angular)
-        return Twist2D(min(self.max_linear,1.8*distance),angular)
+        return Twist2D(min(self.max_linear,4*distance),angular)
