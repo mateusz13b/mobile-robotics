@@ -5,6 +5,7 @@ import time
 import unittest
 
 from kidnap_sim.building import CELL, generate
+from kidnap_sim.kidnapping import kidnap_request, SERVICE
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription, SetEnvironmentVariable
 from launch.substitutions import PathJoinSubstitution
@@ -55,7 +56,7 @@ class TestKidnapping(unittest.TestCase):
         self.node.create_subscription(Odometry, 'odom', lambda m: setattr(self, 'odom', m), 10)
         self.node.create_subscription(
             Odometry, 'ground_truth', lambda m: setattr(self, 'truth', m), 10)
-        self.carry = self.node.create_client(SetEntityPose, '/world/building/set_pose')
+        self.carry = self.node.create_client(SetEntityPose, SERVICE)
 
     def tearDown(self):
         self.node.destroy_node()
@@ -90,15 +91,8 @@ class TestKidnapping(unittest.TestCase):
         room = next(s for s in building.spaces if s.name == 'room_1').area
         x, y = building.centre_of((room.y0 + room.y1) // 2, (room.x0 + room.x1) // 2)
         heading = 2.0
-        request = SetEntityPose.Request()
-        request.entity.name = 'rover'
-        request.entity.type = request.entity.MODEL
-        request.pose.position.x, request.pose.position.y = float(x), float(y)
-        request.pose.position.z = 0.02
-        request.pose.orientation.z = math.sin(heading / 2)
-        request.pose.orientation.w = math.cos(heading / 2)
         self.assertTrue(self.carry.wait_for_service(20), 'no service to move the robot')
-        reply = self.carry.call_async(request)
+        reply = self.carry.call_async(kidnap_request(float(x), float(y), heading))
         self.spin_until(reply.done, 10, 'the robot to be moved')
         self.assertTrue(reply.result().success)
 

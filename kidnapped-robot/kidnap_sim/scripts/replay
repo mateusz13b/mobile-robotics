@@ -4,27 +4,35 @@ import argparse
 import json
 import math
 from pathlib import Path
+import random
 import subprocess
 import sys
 import time
 
-from geometry_msgs.msg import PoseWithCovarianceStamped
+from geometry_msgs.msg import PoseArray, PoseWithCovarianceStamped
 from kidnap_sim.judge import compose, judge, Stamped
 from kidnap_sim.simulation import end_group, isolate, Launch
+from nav2_msgs.msg import ParticleCloud
 from nav_msgs.msg import Odometry
+import numpy as np
 import rclpy
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, qos_profile_sensor_data, QoSProfile
 from rosbag2_interfaces.srv import Resume
 from std_msgs.msg import Bool
 from tf2_msgs.msg import TFMessage
 
+# What to compare: the filter of this project, AMCL as Nav2 ships it, with the recovery its
+# documentation recommends, and with that, many particles and updates as frequent as ours.
 LOCALIZATIONS = {
     'own': ('localizer.launch.py', {}),
     'amcl': ('amcl.launch.py', {}),
-    # The values the AMCL documentation recommends for recovery.
     'amcl_recovery': ('amcl.launch.py', {'alpha_slow': 0.001, 'alpha_fast': 0.1}),
+    'amcl_tuned': ('amcl.launch.py', {
+        'alpha_slow': 0.001, 'alpha_fast': 0.1, 'max_particles': 10000,
+        'update_min_d': 0.1, 'update_min_a': 0.1}),
 }
 SURE = 0.5  # m, AMCL counts as sure below this standard deviation of its position
+CLOUD = 400  # particles kept for a film
 CONNECT = 2.0  # s of real time for everybody to find the player before it plays
 
 
@@ -40,11 +48,11 @@ def main():
     parser.add_argument('--out', type=Path, required=True, metavar='DIR')
     parser.add_argument('--rate', type=float, default=4.0)
     parser.add_argument('--domain', type=int, default=62)
-    parser.add_argument('--run', type=int, default=1, help='number of the repetition')
+    parser.add_argument('--particles', action='store_true', help='keep them for a film')
     arguments = parser.parse_args()
     arguments.out.mkdir(parents=True, exist_ok=True)
     drive = json.loads(arguments.drive.read_text())
-    path = arguments.out / f'{arguments.drive.stem}_{arguments.name}_{arguments.run}'
+    path = arguments.out / f'{arguments.drive.stem}_{arguments.name}'
     launch, options = LOCALIZATIONS[arguments.name]
 
     isolate(arguments.domain)
@@ -53,7 +61,7 @@ def main():
         rclpy.init()
         node = rclpy.create_node('replay')
         latest = {}
-        truth, estimates = [], []
+        truth, estimates, clouds = [], [], []
 
         def on_tf(message):
             for t in message.transforms:
@@ -63,6 +71,13 @@ def main():
         def on_belief(message):
             c = message.pose.covariance
             latest['sure'] = math.sqrt(max(c[0], c[7], 0.0)) < SURE
+
+        def on_particles(message):
+            # AMCL sends each pose with its weight, our filter the pose itself.
+            poses = getattr(message, 'poses', None) or [p.pose for p in message.particles]
+            if truth and poses:
+                clouds.append((truth[-1].time, [
+                    planar(p.position, p.orientation) for p in random.choices(poses, k=CLOUD)]))
 
         def on_odom(message):
             latest['odom'] = planar(message.pose.pose.position, message.pose.pose.orientation)
@@ -81,6 +96,10 @@ def main():
         node.create_subscription(
             Bool, 'sure', lambda m: latest.update(sure=m.data),
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        if arguments.particles:
+            node.create_subscription(PoseArray, 'particles', on_particles, 10)
+            node.create_subscription(
+                ParticleCloud, 'particle_cloud', on_particles, qos_profile_sensor_data)
         node.create_subscription(Odometry, 'odom', on_odom, 100)
         node.create_subscription(Odometry, 'ground_truth', on_truth, 100)
 
@@ -121,6 +140,10 @@ def main():
         f'{t.time:.2f},{t.x:.3f},{t.y:.3f},{t.heading:.4f},'
         f'{e.x:.3f},{e.y:.3f},{e.heading:.4f},{int(e.sure)}\n'
         for t, e in zip(truth[len(truth) - len(estimates):], estimates)))
+    if arguments.particles:
+        np.savez_compressed(
+            f'{path}.npz', times=[t for t, _ in clouds],
+            poses=np.array([poses for _, poses in clouds], np.float32))
     begins = [k['time'] for k in drive['kidnappings']]
     before = judge(truth, estimates, drive['begin'], begins[0])
     print(f'{arguments.name} seed={drive["seed"]} poses={len(truth)}: before the first kidnapping '
@@ -133,7 +156,7 @@ def main():
                  if v.recovered else 'LOST')
         print(f'  to {event["space"]}: {found}; sure but wrong for {v.sure_but_wrong:.0f} s')
     Path(f'{path}.json').write_text(json.dumps({
-        'name': arguments.name, 'run': arguments.run, 'seed': drive['seed'], 'before': vars(before),
+        'name': arguments.name, 'seed': drive['seed'], 'before': vars(before),
         'verdicts': verdicts}) + '\n')
 
 

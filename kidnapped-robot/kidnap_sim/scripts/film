@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""
+Draw replays of the same drive side by side as a GIF.
+
+The replays must have been made with --particles.
+"""
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+
+from kidnap_sim.building import CELL, generate
+from kidnap_sim.judge import compose
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+SCALE = 1.4  # pixels per cell
+HEAD = 46  # pixels above the map
+WALL, FURNITURE, FLOOR = (52, 58, 70), (170, 150, 130), (250, 250, 248)
+CLOUD, SURE, UNSURE, TRUTH = (30, 120, 220), (20, 150, 80), (220, 120, 20), (210, 40, 50)
+
+
+def font(size):
+    return ImageFont.load_default(size)
+
+
+class Panel:
+    """What one localization believed during the drive."""
+
+    def __init__(self, stem, title, drive):
+        self.title = title
+        with open(f'{stem}.csv') as file:
+            self.rows = np.array([[float(v) for v in row] for row in list(csv.reader(file))[1:]])
+        clouds = np.load(f'{stem}.npz')
+        self.cloud_times, self.clouds = clouds['times'], clouds['poses']
+        self.start = drive['start']
+
+    def draw(self, image, building, left, time):
+        draw = ImageDraw.Draw(image)
+
+        def pixel(x, y):
+            row, column = (y - building.origin[1]) / CELL, (x - building.origin[0]) / CELL
+            return left + column * SCALE, HEAD + (building.solid.shape[0] - row) * SCALE
+
+        def arrow(pose, colour):
+            x, y, heading = pose
+            tip, *back = [pixel(x + r * math.cos(heading + a), y + r * math.sin(heading + a))
+                          for r, a in ((0.5, 0), (0.35, 2.5), (0.35, -2.5))]
+            draw.polygon([tip, *back], fill=colour, outline='white')
+
+        i = np.searchsorted(self.cloud_times, time) - 1
+        if i >= 0:
+            for pose in self.clouds[i]:
+                x, y = pixel(*compose(self.start, pose)[:2])
+                draw.ellipse((x - 1.5, y - 1.5, x + 1.5, y + 1.5), fill=CLOUD)
+        _, x, y, heading, ex, ey, eh, sure = self.rows[
+            min(np.searchsorted(self.rows[:, 0], time), len(self.rows) - 1)]
+        px, py = pixel(x, y)
+        draw.ellipse((px - 13, py - 13, px + 13, py + 13), outline=TRUTH, width=3)
+        arrow((ex, ey, eh), SURE if sure else UNSURE)
+        off = math.dist((x, y), (ex, ey))
+        draw.text((left + 4, 3), self.title, fill='black', font=font(17))
+        text = f'off by {off * 100:.0f} cm' if off < 1 else f'off by {off:.1f} m'
+        draw.text((left + 4, 24), f'{text}, {"sure" if sure else "not sure"}',
+                  fill=SURE if off < 0.5 else TRUTH, font=font(15))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('drive', type=Path, help='the .json file of a drive')
+    parser.add_argument('--replays', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--with', dest='names', nargs='+', required=True,
+                        help='localizations and their titles, such as "own=This project"')
+    parser.add_argument('--kidnapping', type=int, required=True, help='number, from 1')
+    parser.add_argument('--before', type=float, default=3.0, help='s')
+    parser.add_argument('--after', type=float, default=25.0, help='s')
+    parser.add_argument('--speed', type=float, default=2.0)
+    parser.add_argument('--out', type=Path, required=True, metavar='GIF')
+    arguments = parser.parse_args()
+
+    drive = json.loads(arguments.drive.read_text())
+    building = generate(drive['seed'])
+    panels = [Panel(arguments.replays / f'{arguments.drive.stem}_{name}', title or name, drive)
+              for name, _, title in (n.partition('=') for n in arguments.names)]
+    rows, columns = building.solid.shape
+    floor = np.full((rows, columns, 3), FLOOR, np.uint8)
+    floor[building.solid] = WALL
+    for piece in building.furniture:
+        floor[piece.y0:piece.y1, piece.x0:piece.x1] = FURNITURE
+    width, height = round(columns * SCALE), round(rows * SCALE)
+    floor = Image.fromarray(floor[::-1]).resize((width, height), Image.Resampling.BILINEAR)
+
+    at = drive['kidnappings'][arguments.kidnapping - 1]['time']
+    step = 0.1 * arguments.speed  # 10 frames a second
+    frames = []
+    for time in np.arange(at - arguments.before, at + arguments.after, step):
+        frame = Image.new('RGB', (len(panels) * (width + 12) - 12, height + HEAD), 'white')
+        for i, panel in enumerate(panels):
+            left = i * (width + 12)
+            frame.paste(floor, (left, HEAD))
+            panel.draw(frame, building, left, time)
+        since = time - at
+        text = 'before the kidnapping' if since < 0 else f'{since:.0f} s after the kidnapping'
+        ImageDraw.Draw(frame).text((frame.width - 8, 3), text, fill='black', font=font(17),
+                                   anchor='ra')
+        frames.append(frame.quantize(48, dither=Image.Dither.NONE))
+    frames[0].save(arguments.out, save_all=True, append_images=frames[1:], duration=100, loop=0,
+                   optimize=True)
+    print(f'{arguments.out}: {len(frames)} frames, {arguments.out.stat().st_size / 1e6:.1f} MB')
+
+
+main()

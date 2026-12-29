@@ -28,7 +28,7 @@ struct LocalizerConfig
   double noise_per_radian{0.10};  // rad, of a turn
   double sigma{0.10};             // m, how far a beam usually ends from the obstacle on the map
   double outlier{0.10};           // weight of a beam that fits nothing, one that fits has 1
-  double trust{0.25};             // beams are not independent: this share of them counts
+  double trust{0.06};             // beams and scans repeat each other: this share of them counts
   int guesses{200000};            // poses tried in a search of the whole map
   double hit{0.20};               // m, a beam that ends closer to an obstacle fits the map
   double lost_fit{0.75};          // the robot doubts its pose if fewer of the beams fit

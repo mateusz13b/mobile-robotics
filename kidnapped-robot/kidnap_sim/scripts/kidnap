@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Carry the robot of a running simulation to a random place in its building."""
+import argparse
+import random
+import sys
+
+from kidnap_sim.building import generate, parse_seed
+from kidnap_sim.kidnapping import kidnap_request, SERVICE
+import rclpy
+from ros_gz_interfaces.srv import SetEntityPose
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--seed', type=parse_seed, default=3, help='number of the building')
+building = generate(parser.parse_args().seed)
+rclpy.init()
+node = rclpy.create_node('kidnap')
+client = node.create_client(SetEntityPose, SERVICE)
+if not client.wait_for_service(10):
+    sys.exit('no simulation is running')
+x, y, heading = building.random_pose(random)
+reply = client.call_async(kidnap_request(x, y, heading))
+rclpy.spin_until_future_complete(node, reply, timeout_sec=10)
+print(f'put the robot into {building.space_at(x, y) or "a doorway"}')

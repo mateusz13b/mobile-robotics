@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""
+Survey buildings, kidnap the robot in them and judge several localizations on the recordings.
+
+What is already there from an earlier call is not made again. A step that gives no result is
+repeated once.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from kidnap_sim.building import EXAM, generate
+from kidnap_sim.report import Kidnapping, summary, table
+
+NAMES = 'own', 'amcl', 'amcl_recovery', 'amcl_tuned'
+FIRST_DOMAIN = 1
+
+
+def seeds(text):
+    first, _, last = text.partition('-')
+    return range(int(first), int(last or first) + 1)
+
+
+def step(result, clean, script, *arguments):
+    """Run a script of this package unless its result is there; return whether it is."""
+    for _ in range(2):
+        if result.exists():
+            return True
+        clean()
+        run = subprocess.run(['ros2', 'run', 'kidnap_sim', script, *map(str, arguments)],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        print(run.stdout.strip().splitlines()[0] if run.returncode == 0 else run.stdout,
+              flush=True)
+    return result.exists()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seeds', type=seeds, required=True, help='such as 10-17')
+    parser.add_argument('--kidnappings', type=int, default=5, help='in each building')
+    parser.add_argument('--with', dest='names', nargs='+', choices=NAMES, default=NAMES)
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--simulations', type=int, default=3, help='at the same time')
+    parser.add_argument('--replays', type=int, default=6, help='at the same time')
+    parser.add_argument('--exam', action='store_true', help='allow the buildings of the exam')
+    arguments = parser.parse_args()
+    if not arguments.exam and set(arguments.seeds) & set(EXAM):
+        parser.error('these buildings are kept for the final exam; only --exam allows them')
+    out = arguments.out
+    out.mkdir(parents=True, exist_ok=True)
+    exam = ['--exam'] if arguments.exam else []
+
+    def record(job):
+        number, seed = job
+        domain = FIRST_DOMAIN + number
+        drive = out / f'drive_{seed}'
+        return step(out / f'survey_{seed}.yaml', lambda: None,
+                    'survey', '--seed', seed, '--out', out, '--domain', domain) and step(
+            out / f'drive_{seed}.json', lambda: shutil.rmtree(drive, ignore_errors=True),
+            'record', '--seed', seed, '--kidnappings', arguments.kidnappings, '--out', out,
+            '--domain', domain, *exam)
+
+    def replay(job):
+        number, (seed, name) = job
+        return step(out / f'drive_{seed}_{name}.json', lambda: None,
+                    'replay', out / f'drive_{seed}.json', '--map', out / f'survey_{seed}.yaml',
+                    '--with', name, '--out', out,
+                    '--domain', FIRST_DOMAIN + len(arguments.seeds) + number % 60)
+
+    with ThreadPoolExecutor(arguments.simulations) as pool:
+        recorded = list(pool.map(record, enumerate(arguments.seeds)))
+    jobs = [(seed, name) for name in arguments.names
+            for seed, there in zip(arguments.seeds, recorded) if there]
+    with ThreadPoolExecutor(arguments.replays) as pool:
+        judged = list(pool.map(replay, enumerate(jobs)))
+
+    kidnappings = []
+    for (seed, name), there in zip(jobs, judged):
+        if not there:
+            continue
+        twins = {room for pair in generate(seed).twins for room in pair}
+        for i, v in enumerate(json.loads((out / f'drive_{seed}_{name}.json').read_text())
+                              ['verdicts'], 1):
+            kidnappings.append(Kidnapping(
+                name, seed, i, v['space'] or '', v['space'] in twins, v['recovered'],
+                *(math.inf if v[key] is None else v[key] for key in ('seconds', 'error')),
+                v['sure_but_wrong']))
+    (out / 'results.csv').write_text(table(kidnappings))
+    (out / 'results.md').write_text(summary(kidnappings))
+    print(summary(kidnappings))
+    missing = [str(s) for s, there in zip(arguments.seeds, recorded) if not there] + [
+        f'{s} {n}' for (s, n), there in zip(jobs, judged) if not there]
+    if missing:
+        sys.exit('no result for ' + ', '.join(missing))
+
+
+main()

@@ -67,6 +67,7 @@ public:
     config_.particles = declare_parameter("particles", config_.particles);
     config_.lost_fit = declare_parameter("lost_fit", config_.lost_fit);
     config_.patience = declare_parameter("patience", config_.patience);
+    config_.trust = declare_parameter("trust", config_.trust);
     if (declare_parameter("start_known", false)) {
       start_ = Pose{declare_parameter("start_x", 0.0), declare_parameter("start_y", 0.0),
         declare_parameter("start_heading", 0.0)};

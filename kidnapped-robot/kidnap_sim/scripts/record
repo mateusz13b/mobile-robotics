@@ -16,6 +16,7 @@ import time
 
 from geometry_msgs.msg import Twist
 from kidnap_sim.building import EXAM, generate, parse_seed
+from kidnap_sim.kidnapping import kidnap_request, SERVICE
 from kidnap_sim.simulation import end_group, isolate, Launch
 from nav_msgs.msg import Odometry
 import rclpy
@@ -53,7 +54,7 @@ def main():
         poses, requests, events = [], [], []
         node.create_subscription(Odometry, 'ground_truth', poses.append, 100)
         node.create_subscription(Twist, 'cmd_vel', requests.append, 100)
-        carry = node.create_client(SetEntityPose, '/world/building/set_pose')
+        carry = node.create_client(SetEntityPose, SERVICE)
 
         def spin(condition, timeout, what):
             end = time.monotonic() + timeout
@@ -81,14 +82,7 @@ def main():
                 for i, (x, y, heading) in enumerate(places):
                     at = begin + FIRST + i * EPISODE
                     spin(lambda: now() >= at, 300, 'driving')
-                    request = SetEntityPose.Request()
-                    request.entity.name = 'rover'
-                    request.entity.type = request.entity.MODEL
-                    request.pose.position.x, request.pose.position.y = x, y
-                    request.pose.position.z = 0.02
-                    request.pose.orientation.z = math.sin(heading / 2)
-                    request.pose.orientation.w = math.cos(heading / 2)
-                    reply = carry.call_async(request)
+                    reply = carry.call_async(kidnap_request(x, y, heading))
                     spin(reply.done, 10, 'kidnapping')
                     spin(lambda: math.dist((poses[-1].pose.pose.position.x,
                                             poses[-1].pose.pose.position.y), (x, y)) < 0.3,

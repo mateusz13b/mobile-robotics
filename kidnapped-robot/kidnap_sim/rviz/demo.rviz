@@ -1,0 +1,35 @@
+Visualization Manager:
+  Global Options:
+    Fixed Frame: map
+    Background Color: 30; 32; 38
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Topic: {Value: /map, Durability Policy: Transient Local}
+    - Class: rviz_default_plugins/PoseArray
+      Name: Particles
+      Topic: {Value: /particles}
+      Shape: Arrow (Flat)
+      Arrow Length: 0.2
+      Color: 30; 120; 220
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar
+      Topic: {Value: /scan, Reliability Policy: Best Effort}
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 230; 60; 60
+    - Class: rviz_default_plugins/RobotModel
+      Name: Robot
+      Description Topic: {Value: /robot_description, Durability Policy: Transient Local}
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic: {Value: /initialpose}
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 45
+Window Geometry:
+  Width: 1200
+  Height: 900
