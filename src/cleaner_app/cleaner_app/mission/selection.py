@@ -70,6 +70,7 @@ def choose_target(grid,pose,waste,excluded_ids=(),radius=.30,pickup_distance=.35
             candidate=Target(item.id,point,route.distance)
             if best is None or (candidate.pathdistance,candidate.waste_id)<(best.pathdistance,best.waste_id):
                 best=candidate
+            break  # The other approaches to this item are hardly shorter.
     if best is None:
         raise SelectionError('No reachable pickup approach found within the planning budget')
     return best
