@@ -5,6 +5,12 @@
 A robot drives through a building it has a map of. Somebody picks it up and puts it down somewhere else. Its wheels
 noticed nothing. It has to find out by itself that it was kidnapped, and where it is now.
 
+![Two identical rooms: the filter keeps both in mind until the robot leaves the room](kidnapped-robot/docs/kidnapping.gif)
+
+*The red circle is the robot, the blue dots are where it might be. It was put into one of two rooms that look the same.
+The filter of this project (left) finds both at once and keeps both in mind. For 4 s it is too sure of the wrong one;
+in the corridor it sees the difference and corrects itself.*
+
 **Result so far:** on 40 kidnappings in 8 tuning buildings it found itself 40 times, typically within 2 s. The best of three
 AMCL set-ups managed 17 on the same recordings. The final exam in 20 unseen buildings is still running.
 
@@ -49,8 +55,7 @@ map from there. That much is the usual Monte Carlo localization. What is differe
   and then won every draw. Now a place counts by how well it fits, not by how many guesses hit it, and particles are only
   drawn anew when most of the weight is on few of them.
 - **Little trust in a beam.** Maps of twin rooms differ by a few centimetres of noise. Counted scan after scan, that
-  noise looked like evidence. With a quarter of the trust in each beam the filter stays unsure until there is a real
-  difference.
+  noise looked like evidence. With a quarter of the trust in each beam the filter is fooled less often, though not never.
 
 ## Run
 
@@ -103,7 +108,8 @@ for tuning, 2000 to 2019 are the exam and are refused without `--exam`.
 - The building must look like its map. People and moved furniture are not simulated.
 - The odometry of the simulation is better than that of a real robot, the lidar sees all around and 10 m far.
 - The lidar must be in the centre of the robot.
-- In a twin room there is no right answer. The robot has to leave it before it can know.
+- In a twin room there is no right answer. The robot has to leave it before it can know, and sometimes it is sure of
+  the wrong twin for a few seconds until then, as in the film above.
 
 ## Packages
 
