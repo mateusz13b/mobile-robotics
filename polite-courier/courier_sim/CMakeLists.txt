@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.22)
+project(courier_sim)
+find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
+ament_python_install_package(${PROJECT_NAME})
+install(DIRECTORY config launch worlds DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/series scripts/trial DESTINATION lib/${PROJECT_NAME})
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_hospital test/test_hospital.py)
+  ament_add_pytest_test(test_judge test/test_judge.py)
+endif()
+
+ament_package()

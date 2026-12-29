@@ -1,0 +1,33 @@
+# What all drivers have in common. Everything that is not here is as in nav2_bringup.
+controller_server:
+  ros__parameters:
+    # Waiting for somebody to pass is not being stuck.
+    progress_checker: {required_movement_radius: 0.3, movement_time_allowance: 15.0}
+    general_goal_checker: {xy_goal_tolerance: 0.3, yaw_goal_tolerance: 3.2}
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      robot_radius: 0.28
+      width: 6
+      height: 6
+      update_frequency: 10.0
+      voxel_layer:
+        scan: {obstacle_max_range: 4.0, raytrace_max_range: 4.5}
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      robot_radius: 0.28
+      update_frequency: 2.0
+      obstacle_layer:
+        scan: {obstacle_max_range: 4.0, raytrace_max_range: 4.5}
+
+planner_server:
+  ros__parameters:
+    GridBased: {tolerance: 0.3}
+
+velocity_smoother:
+  ros__parameters:
+    max_velocity: [0.7, 0.0, 2.0]
+    min_velocity: [-0.7, 0.0, -2.0]

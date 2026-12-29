@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Let one driver make the deliveries of a hospital and judge how polite it was."""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+import time
+
+from action_msgs.msg import GoalStatus
+from courier_sim.hospital import EXAM, generate, parse_seed
+from courier_sim.judge import judge, Track
+from geometry_msgs.msg import PoseArray
+from kidnap_sim.simulation import isolate, Launch
+from nav2_msgs.action import NavigateToPose
+from nav_msgs.msg import Odometry
+import numpy as np
+import rclpy
+from rclpy.action import ActionClient
+from rclpy.parameter import Parameter
+
+LIMIT = 150.0  # s for one delivery
+HAND_OVER = 3.0  # s at every place
+SAMPLE = 0.05  # s
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seed', type=parse_seed, required=True)
+    parser.add_argument('--driver', required=True)
+    parser.add_argument('--out', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--rate', type=float, default=3.0, help='times real time at most')
+    parser.add_argument('--domain', type=int, default=61)
+    parser.add_argument('--exam', action='store_true', help='allow the hospitals of the exam')
+    arguments = parser.parse_args()
+    if arguments.seed in EXAM and not arguments.exam:
+        parser.error('this hospital is kept for the final exam; only --exam allows it')
+    arguments.out.mkdir(parents=True, exist_ok=True)
+    path = arguments.out / f'{arguments.seed}_{arguments.driver}'
+    hospital = generate(arguments.seed)
+
+    isolate(arguments.domain)
+    with Launch(f'{path}.log', 'courier_sim', 'hospital.launch.py', seed=arguments.seed,
+                driver=arguments.driver, headless='true', rate=arguments.rate) as simulation:
+        rclpy.init()
+        node = rclpy.create_node('trial', parameter_overrides=[
+            Parameter('use_sim_time', Parameter.Type.BOOL, True)])
+        latest, moments = {}, []
+
+        def on_people(message):
+            latest['people'] = [
+                (p.position.x, p.position.y, p.position.z) for p in message.poses]
+
+        def on_truth(message):
+            now = message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+            latest['time'] = now
+            if 'people' in latest and (not moments or now - moments[-1][0] >= SAMPLE - 1e-3):
+                p = message.pose.pose
+                moments.append((now, p.position.x, p.position.y, latest['people'],
+                                2 * math.atan2(p.orientation.z, p.orientation.w)))
+
+        node.create_subscription(PoseArray, 'people', on_people, 10)
+        node.create_subscription(Odometry, 'ground_truth', on_truth, 50)
+        navigate = ActionClient(node, NavigateToPose, 'navigate_to_pose')
+
+        def spin(condition, patience, what):
+            """Wait for a condition, for a time of the simulation or this long in real time."""
+            deadline = time.monotonic() + patience
+            while not condition():
+                rclpy.spin_once(node, timeout_sec=0.1)
+                if simulation.ended or time.monotonic() > deadline:
+                    sys.exit(f'void: {what}, see {path}.log')
+
+        def wait(seconds):
+            until = latest['time'] + seconds
+            spin(lambda: latest['time'] >= until, 60 + 5 * seconds, 'the simulation stands still')
+
+        spin(lambda: moments and navigate.server_is_ready(), 90, 'nothing to drive')
+        wait(2.0)
+        legs = []
+        for x, y, heading in hospital.deliveries:
+            goal = NavigateToPose.Goal()
+            goal.pose.header.frame_id = 'map'
+            goal.pose.pose.position.x, goal.pose.pose.position.y = x, y
+            goal.pose.pose.orientation.z = math.sin(heading / 2)
+            goal.pose.pose.orientation.w = math.cos(heading / 2)
+            begin, handle = latest['time'], None
+            while handle is None:  # Nav2 refuses goals until all of it runs
+                reply = navigate.send_goal_async(goal)
+                spin(reply.done, 30, 'no answer to a goal')
+                if reply.result().accepted:
+                    handle = reply.result()
+                elif legs or latest['time'] - begin > 60:
+                    sys.exit(f'void: goal refused, see {path}.log')
+                else:
+                    wait(1.0)
+                    begin = latest['time']
+            result = handle.get_result_async()
+            spin(lambda: result.done() or latest['time'] - begin > LIMIT, 1200, 'driving')
+            end = latest['time']
+            if not result.done():
+                spin(handle.cancel_goal_async().done, 30, 'cancelling')
+            legs.append({'begin': begin, 'end': end, 'place': [x, y],
+                         'reported': bool(result.done() and
+                                          result.result().status == GoalStatus.STATUS_SUCCEEDED)})
+            wait(HAND_OVER)
+        node.destroy_node()
+        rclpy.shutdown()
+
+    track = Track(np.array([m[0] for m in moments]), np.array([m[1:3] for m in moments]),
+                  np.array([m[3] for m in moments]))
+    np.savez_compressed(f'{path}.npz', time=track.time, robot=track.robot, people=track.people,
+                        heading=[m[4] for m in moments])
+    verdicts = [vars(judge(track, leg['begin'], leg['end'], leg['place'])) for leg in legs]
+    for i, v in enumerate(verdicts, 1):
+        print(f'{arguments.driver} {arguments.seed}.{i}: '
+              f'{"delivered" if v["delivered"] else "NOT DELIVERED"} after {v["seconds"]:.0f} s, '
+              f'closest {v["closest"]:.2f} m, close for {v["close"]:.1f} s, '
+              f'{v["touches"]} touches, {v["stopped"]} people had to stop')
+    Path(f'{path}.json').write_text(json.dumps({
+        'driver': arguments.driver, 'seed': arguments.seed, 'legs': legs,
+        'verdicts': verdicts}) + '\n')
+
+
+main()

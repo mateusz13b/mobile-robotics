@@ -1,0 +1,1 @@
+- {ros_topic_name: people, gz_topic_name: people, ros_type_name: geometry_msgs/msg/PoseArray, gz_type_name: gz.msgs.Pose_V, direction: GZ_TO_ROS}

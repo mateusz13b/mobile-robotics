@@ -36,7 +36,12 @@ def generate_launch_description():
                     '-r ', LaunchConfiguration('world')],
                 'on_exit_shutdown': 'true',
             }.items()),
-        IncludeLaunchDescription(share('rover_description', 'launch', 'description.launch.py')),
+        DeclareLaunchArgument('courier', default_value='false'),
+        DeclareLaunchArgument('camera', default_value='false'),
+        IncludeLaunchDescription(
+            share('rover_description', 'launch', 'description.launch.py'),
+            launch_arguments={name: LaunchConfiguration(name)
+                              for name in ('courier', 'camera')}.items()),
         Node(
             package='ros_gz_sim', executable='create', output='screen',
             arguments=['-name', 'rover', '-topic', 'robot_description',

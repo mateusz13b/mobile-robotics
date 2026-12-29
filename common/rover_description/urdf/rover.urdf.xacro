@@ -1,5 +1,8 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="rover">
+  <xacro:arg name="courier" default="false"/>
+  <xacro:arg name="camera" default="false"/>
+
   <xacro:property name="body_l" value="0.40"/>
   <xacro:property name="body_w" value="0.28"/>
   <xacro:property name="body_h" value="0.12"/>
@@ -94,6 +97,55 @@
     <parent link="base_link"/><child link="lidar_link"/>
     <origin xyz="0 0 0.13"/>
   </joint>
+
+  <!-- A locker for parcels on a post above the lidar, with a camera at its top -->
+  <xacro:if value="$(arg courier)">
+    <link name="locker">
+      <inertial>
+        <mass value="0.5"/>
+        <inertia ixx="0.01" iyy="0.01" izz="0.01" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0.30"/>
+        <geometry><box size="0.34 0.26 0.52"/></geometry>
+        <material name="white"><color rgba="0.92 0.94 0.95 1"/></material>
+      </visual>
+      <visual>
+        <origin xyz="0.165 0 0.33"/>
+        <geometry><box size="0.02 0.20 0.36"/></geometry>
+        <material name="body"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 0.60"/>
+        <geometry><cylinder radius="0.06" length="0.08"/></geometry>
+        <material name="dark"/>
+      </visual>
+    </link>
+    <joint name="locker_joint" type="fixed">
+      <parent link="base_link"/><child link="locker"/>
+      <origin xyz="0 0 0.14"/>
+    </joint>
+    <link name="camera_link"/>
+    <joint name="camera_joint" type="fixed">
+      <parent link="locker"/><child link="camera_link"/>
+      <origin xyz="0.18 0 0.72" rpy="0 0.05 0"/>
+    </joint>
+  </xacro:if>
+  <xacro:if value="$(arg camera)">
+    <gazebo reference="camera_link">
+      <sensor name="camera" type="camera">
+        <topic>camera</topic>
+        <gz_frame_id>camera_link</gz_frame_id>
+        <update_rate>15</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <horizontal_fov>1.5</horizontal_fov>
+          <image><width>960</width><height>540</height></image>
+          <clip><near>0.03</near><far>40</far></clip>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:if>
 
   <gazebo reference="lidar_link">
     <sensor name="lidar" type="gpu_lidar">
