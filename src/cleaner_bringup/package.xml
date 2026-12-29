@@ -4,7 +4,6 @@
   <description>Launch configuration and maps for the cleaner demo.</description>
   <maintainer email="maintainer@example.com">Project contributors</maintainer>
   <license>LicenseRef-Project-Notice</license>
-  <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

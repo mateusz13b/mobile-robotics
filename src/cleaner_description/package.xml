@@ -4,7 +4,6 @@
   <description>SI-scale URDF vacuum cleaner model.</description>
   <maintainer email="maintainer@example.com">Project contributors</maintainer>
   <license>LicenseRef-Project-Notice</license>
-  <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <export><build_type>ament_python</build_type></export>
 </package>

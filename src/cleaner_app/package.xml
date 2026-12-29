@@ -5,7 +5,6 @@
   <description>Python mobile-cleaner simulation and safe single-goal navigation</description>
   <maintainer email="maintainer@example.com">Project contributors</maintainer>
   <license>LicenseRef-Project-Notice</license>
-  <buildtool_depend>ament_python</buildtool_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
