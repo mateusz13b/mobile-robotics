@@ -47,7 +47,6 @@ public:
     caution_.sudden = parameter("sudden", caution_.sudden);
     caution_.brake = parameter("brake", caution_.brake);
     caution_.creep = parameter("creep", caution_.creep);
-    caution_.aside = parameter("aside", caution_.aside);
     caution_.keep = parameter("keep", caution_.keep);
     caution_.foresee = parameter("foresee", caution_.foresee);
     const auto driver = parameter("driver", std::string(
@@ -140,10 +139,15 @@ private:
     }
     const auto way = way_ahead({robot.translation.x, robot.translation.y});
     std::lock_guard<std::mutex> lock(mutex_);
-    const double corner = plan_ ? courier_core::blind_corner_speed(*plan_, way, caution_) : free;
     const bool fresh = (clock_->now() - people_.header.stamp).seconds() < 0.5;
-    const double near =
-      fresh ? courier_core::speed_near_people(way, to_people(people_), caution_) : free;
+    const auto people = fresh ? to_people(people_) : std::vector<courier_core::Person>();
+    const double near = courier_core::speed_near_people(way, people, caution_);
+    // Creeping towards a corner in somebody's lane would only hold them up.
+    const bool in_the_way = std::any_of(people.begin(), people.end(), [&](const auto & person) {
+          return courier_core::in_the_lane_of(person, way.front(), caution_);
+        });
+    const double corner = plan_ && !in_the_way ?
+      courier_core::blind_corner_speed(*plan_, way, caution_) : free;
     return {corner, near};
   }
 

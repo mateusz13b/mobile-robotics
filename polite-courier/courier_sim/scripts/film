@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 from courier_sim.hospital import CELL, generate
-from courier_sim.judge import gaps, PERSON, ROBOT, speeds, Track
+from courier_sim.judge import gaps, PERSON, ROBOT, speeds, STOPPED, Track
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -71,7 +71,7 @@ class Trial:
         close = gap < 0.5 and speed > 0.05
         draw.text((image.width - 10, 6), text, fill=BAD if close else (70, 78, 90),
                   font=font(18), anchor='ra')
-        if self.track.people[i, :, 2].any():
+        if (self.track.people[i, :, 2] >= STOPPED).any():
             draw.rounded_rectangle((12, HEAD + 12, 292, HEAD + 46), 8, fill=BAD)
             draw.text((24, HEAD + 18), 'somebody had to stop', fill='white', font=font(20))
         return image
@@ -105,8 +105,8 @@ class Trial:
         if plan and len(plan) > 1:
             draw.line([at(*p) for p in plan], fill=PLAN, width=5, joint='curve')
         before = max(i - 10, 0)
-        for (px, py, held), (ox, oy, _) in zip(people, self.track.people[before]):
-            disk(px, py, PERSON, fill=BAD if held else PERSON_COLOUR)
+        for (px, py, did), (ox, oy, _) in zip(people, self.track.people[before]):
+            disk(px, py, PERSON, fill=BAD if did >= STOPPED else PERSON_COLOUR)
             if math.dist((px, py), (ox, oy)) > 0.1:
                 heading = math.atan2(py - oy, px - ox)
                 draw.line([at(px, py), at(px + 0.6 * math.cos(heading),

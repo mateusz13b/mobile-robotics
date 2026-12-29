@@ -2,8 +2,8 @@
 """
 Let several drivers make the same deliveries in many hospitals and compare them.
 
-What is already there from an earlier call is not made again. A trial that gives no result is
-repeated once.
+What is already there from an earlier call is not made again. A trial that gives no result,
+mostly because Nav2 did not start, is repeated up to twice.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from courier_sim.hospital import EXAM
 from courier_sim.report import Delivery, summary, table
@@ -41,7 +42,8 @@ def main():
     def trial(job):
         number, (seed, driver) = job
         result = arguments.out / f'{seed}_{driver}.json'
-        for _ in range(2):
+        time.sleep(4 * (number % arguments.parallel))  # not all at once: starting takes most
+        for _ in range(3):
             if result.exists():
                 break
             run = subprocess.run(

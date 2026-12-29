@@ -13,7 +13,6 @@ namespace
 constexpr double kStep = 0.2;  // m between two points of the way that are looked at
 constexpr double kGrid = 0.2;  // m between two places where somebody could be hidden
 constexpr double kStands = 0.3;  // m/s; slower somebody does not count as walking
-constexpr double kAlong = 0.75;  // cosine; with a smaller angle somebody walks along the way
 constexpr double kFree = std::numeric_limits<double>::infinity();
 
 /// Call a function with points of the way, its direction and the distance until it returns true.
@@ -65,6 +64,15 @@ double blind_corner_speed(
   return limit;
 }
 
+bool in_the_lane_of(const Person & person, Point point, const CautionConfig & config)
+{
+  const double vx = person.velocity.x, vy = person.velocity.y, speed = std::hypot(vx, vy);
+  if (speed < kStands) {return false;}
+  const double dx = point.x - person.place.x, dy = point.y - person.place.y;
+  const double ahead = (dx * vx + dy * vy) / speed, aside = (dx * vy - dy * vx) / speed;
+  return ahead > 0 && ahead < speed * config.foresee && std::abs(aside) < config.keep;
+}
+
 double speed_near_people(
   const std::vector<Point> & way, const std::vector<Person> & people,
   const CautionConfig & config)
@@ -72,6 +80,8 @@ double speed_near_people(
   double limit = kFree;
   for (const auto & person : people) {
     const double vx = person.velocity.x, vy = person.velocity.y, speed = std::hypot(vx, vy);
+    // Already in the lane of this person it is too late to wait; better leave it quickly.
+    if (!way.empty() && in_the_lane_of(person, way.front(), config)) {continue;}
     bool behind = false;
     follow(way, config.look, [&](Point point, Point direction, double gone) {
         // To slow down in front of somebody who comes from behind would only hold them up.
@@ -84,14 +94,8 @@ double speed_near_people(
         std::clamp((dx * vx + dy * vy) / (speed * speed), 0.0, config.foresee) : 0;
         if (std::hypot(dx - vx * time, dy - vy * time) > config.keep) {return false;}
         double allowed = stopping_speed(gone - kStep, config);
-        const double along = std::abs(direction.x * vx + direction.y * vy);
-        if (speed < kStands) {
-          // Somebody who stands may be waiting for the robot, which then has to go around.
-          allowed = std::max(allowed, config.creep);
-        } else if (along > kAlong * speed) {
-          // Somebody who comes along the same way needs room, not a robot that stands there.
-          allowed = std::max(allowed, config.aside);
-        }
+        // Somebody who stands may be waiting for the robot, which then has to go around.
+        if (speed < kStands) {allowed = std::max(allowed, config.creep);}
         limit = std::min(limit, allowed);
         return true;
       });

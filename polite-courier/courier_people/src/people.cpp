@@ -1,7 +1,7 @@
 // Lets animated people walk around closed routes.
 //
-// They do not walk around the robot. A person whose way it blocks stops and waits, which the judge
-// counts against the robot, and turns back when that takes too long. Everything depends on the time of the simulation alone, so the same
+// They step aside for the robot as far as people do without thinking. When that is not enough they
+// stop and wait, and turn back when it takes too long. The judge counts both against the robot. Everything depends on the time of the simulation alone, so the same
 // world always has the same people, until the robot gets in their way.
 #include <algorithm>
 #include <chrono>
@@ -34,6 +34,9 @@ constexpr double kStep = 1.25;  // m, walked during one cycle of the animation
 constexpr double kTurn = 3.0;  // rad/s
 constexpr double kAhead = 0.9;  // m; the robot blocks the way if it is in front, closer than this,
 constexpr double kAside = 0.65;  // m; and no further than this to the side
+constexpr double kDodge = 0.45;  // m that people step aside
+constexpr double kNotice = 2.5;  // m; from this distance on they do
+constexpr double kSidestep = 0.5;  // m/s
 constexpr double kClear = 0.25;  // m more in both directions until a person walks on
 constexpr double kPatience = 6.0;  // s until a blocked person turns back
 constexpr double kPublish = 0.05;  // s between two messages
@@ -57,6 +60,7 @@ struct Person
   std::size_t next = 1;
   bool back = false;
   double rest = 0;  // s left to stay here
+  Vector2d dodge;  // from the route, for the robot
   double held = 0;  // s the robot has been in the way
   double animation = 0;  // s
 };
@@ -100,6 +104,7 @@ public:
     const auto robot = robot_ == sim::kNullEntity ? nullptr : ecm.Component<components::Pose>(robot_);
     for (auto & person : people_) {
       if (person.entity == sim::kNullEntity && !find(person, ecm)) {continue;}
+      if (robot) {step_aside(person, robot->Data(), dt);}
       if (robot && blocked(person, robot->Data())) {
         person.held += dt;
         if (person.held > kPatience) {
@@ -156,11 +161,29 @@ private:
     return (person.next + (person.back ? count - 1 : 1)) % count;
   }
 
+  static void step_aside(Person & person, const Pose3d & robot, double dt)
+  {
+    const auto going = (person.route[person.next].place - person.place).Normalized();
+    const Vector2d way(robot.X() - person.place.X(), robot.Y() - person.place.Y());
+    const double ahead = way.Dot(going);
+    const double aside = way.X() * going.Y() - way.Y() * going.X();  // the robot is on the right
+    Vector2d wanted;
+    if (person.rest <= 0 && ahead > -kAside && ahead < kNotice && std::abs(aside) < kAside) {
+      const double much = std::min(kDodge, kAside + 0.05 - std::abs(aside));
+      const Vector2d left(-going.Y(), going.X());
+      wanted = left * (aside > 0 ? much : -much);
+    }
+    const auto change = wanted - person.dodge;
+    const double length = change.Length();
+    if (length > 1e-6) {person.dodge += change * std::min(1.0, kSidestep * dt / length);}
+  }
+
   static bool blocked(const Person & person, const Pose3d & robot)
   {
     if (person.rest > 0) {return false;}
     const auto going = (person.route[person.next].place - person.place).Normalized();
-    const Vector2d way(robot.X() - person.place.X(), robot.Y() - person.place.Y());
+    const auto here = person.place + person.dodge;
+    const Vector2d way(robot.X() - here.X(), robot.Y() - here.Y());
     const double ahead = way.Dot(going);
     const double aside = way.X() * going.Y() - way.Y() * going.X();
     const double more = person.held > 0 ? kClear : 0;
@@ -193,7 +216,8 @@ private:
   static void show(const Person & person, sim::EntityComponentManager & ecm)
   {
     set<components::TrajectoryPose>(
-      person.entity, Pose3d(person.place.X(), person.place.Y(), 0, 0, 0, person.heading), ecm);
+      person.entity, Pose3d(person.place.X() + person.dodge.X(), person.place.Y() + person.dodge.Y(), 0,
+      0, 0, person.heading), ecm);
     set<components::AnimationTime>(
       person.entity, std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::duration<double>(person.animation)), ecm);
@@ -208,9 +232,11 @@ private:
     for (const auto & person : people_) {
       auto pose = message.add_pose();
       pose->set_name(person.name);
-      pose->mutable_position()->set_x(person.place.X());
-      pose->mutable_position()->set_y(person.place.Y());
-      pose->mutable_position()->set_z(person.held > 0);  // whether the robot is in the way
+      pose->mutable_position()->set_x(person.place.X() + person.dodge.X());
+      pose->mutable_position()->set_y(person.place.Y() + person.dodge.Y());
+      // Not a height: 2 for somebody the robot made stop, 1 for somebody who stepped aside.
+      pose->mutable_position()->set_z(
+        person.held > 0 ? 2 : person.dodge.Length() > kDodge / 2 ? 1 : 0);
       pose->mutable_orientation()->set_z(std::sin(person.heading / 2));
       pose->mutable_orientation()->set_w(std::cos(person.heading / 2));
     }

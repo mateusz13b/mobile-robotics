@@ -9,6 +9,7 @@ import numpy as np
 
 ROBOT, PERSON = 0.28, 0.25  # m, radii
 CLOSE = 0.5  # m; a smaller gap is too close for comfort
+STEPPED_ASIDE, STOPPED = 1, 2  # what the robot made a person do
 MOVING = 0.05  # m/s; a robot that stands still bothers nobody by being close
 PAUSE = 5.0  # s; what happens again sooner is still the same event
 ARRIVED = 0.6  # m from the place of delivery
@@ -20,7 +21,7 @@ class Track:
 
     time: np.ndarray  # s
     robot: np.ndarray  # x, y in m
-    people: np.ndarray  # moment, person; x, y in m and whether the robot is in the way
+    people: np.ndarray  # moment, person; x, y in m and what the robot made them do
 
 
 @dataclass(frozen=True)
@@ -32,7 +33,8 @@ class Verdict:
     closest: float  # m, smallest gap to anybody while moving
     close: float  # s moving with a smaller gap than CLOSE
     touches: int
-    stopped: int  # times somebody had to stop because of the robot
+    aside: int  # times somebody had to step aside for the robot
+    stopped: int  # times somebody had to stop because of it
 
 
 def gaps(track):
@@ -61,9 +63,9 @@ def judge(track, begin, end, place):
     part = Track(track.time[now], track.robot[now], track.people[now])
     gap, moving = gaps(part), speeds(part) > MOVING
     step = np.diff(part.time, append=part.time[-1])
-    in_the_way = part.people[:, :, 2] > 0
     return Verdict(
         bool(np.linalg.norm(part.robot[-1] - np.asarray(place)) < ARRIVED), float(end - begin),
         float(gap[moving].min()) if moving.any() else float('inf'),
         float(step[moving & (gap < CLOSE)].sum()), beginnings(part.time, moving & (gap < 0)),
-        sum(beginnings(part.time, person) for person in in_the_way.T))
+        *(sum(beginnings(part.time, person >= did) for person in part.people[:, :, 2].T)
+          for did in (STEPPED_ASIDE, STOPPED)))

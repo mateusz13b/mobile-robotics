@@ -17,14 +17,15 @@ class Delivery:
     closest: float
     close: float
     touches: int
+    aside: int
     stopped: int
 
 
 def summary(deliveries):
     """Return a table in Markdown with a line for every driver, in order of appearance."""
     lines = [f'| Driver | Delivered | Touched somebody | Closer than {CLOSE} m, moving | '
-             'People who had to stop | Closest, median | Time, median (longest) |',
-             '| --- | --- | --- | --- | --- | --- | --- |']
+             'Had to step aside | Had to stop | Closest, median | Time, median (longest) |',
+             '| --- | --- | --- | --- | --- | --- | --- | --- |']
     for driver in dict.fromkeys(d.driver for d in deliveries):
         runs = [d for d in deliveries if d.driver == driver]
         done = [d.seconds for d in runs if d.delivered]
@@ -32,7 +33,8 @@ def summary(deliveries):
         lines.append(
             f'| {driver} | {len(done)} of {len(runs)} | {sum(d.touches for d in runs)} | '
             f'{sum(d.close for d in runs) / len(runs):.1f} s per delivery | '
-            f'{sum(d.stopped for d in runs)} | {median(d.closest for d in runs):.2f} m | {time} |')
+            f'{sum(d.aside for d in runs)} | {sum(d.stopped for d in runs)} | '
+            f'{median(d.closest for d in runs):.2f} m | {time} |')
     return '\n'.join(lines) + '\n'
 
 

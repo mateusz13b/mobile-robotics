@@ -166,7 +166,7 @@ def main():
         print(f'{arguments.driver} {arguments.seed}.{i}: '
               f'{"delivered" if v["delivered"] else "NOT DELIVERED"} after {v["seconds"]:.0f} s, '
               f'closest {v["closest"]:.2f} m, close for {v["close"]:.1f} s, '
-              f'{v["touches"]} touches, {v["stopped"]} people had to stop')
+              f'{v["touches"]} touches, {v["aside"]} stepped aside, {v["stopped"]} had to stop')
     Path(f'{path}.json').write_text(json.dumps({
         'driver': arguments.driver, 'seed': arguments.seed, 'legs': legs,
         'verdicts': verdicts}) + '\n')

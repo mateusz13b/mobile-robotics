@@ -66,21 +66,35 @@ TEST(Caution, KeepingAwayFromTheCornerAllowsMoreSpeed)
     blind_corner_speed(plan, {{7.5, 4.4}, {15, 4.4}}));
 }
 
-TEST(Caution, StopsForSomebodyWhoIsAboutToCross)
+TEST(Caution, WaitsBeforeTheLaneOfSomebody)
 {
   const std::vector<Point> way{{0, 0}, {5, 0}};
-  EXPECT_LT(speed_near_people(way, {{1, {1, -1}, {0, 1}}}), 0.7);
-  EXPECT_LT(speed_near_people(way, {{1, {0.6, -0.5}, {0, 1}}}), 0.3);
-  // The same person further away, walking away, or beside the way.
-  EXPECT_GT(speed_near_people(way, {{1, {1, -4}, {0, 1}}}), 10);
-  EXPECT_GT(speed_near_people(way, {{1, {1, 1}, {0, 1}}}), 10);
-  EXPECT_GT(speed_near_people(way, {{1, {1, 1.2}, {1, 0}}}), 10);
+  // Somebody crosses 1.3 m ahead of the robot.
+  EXPECT_LT(speed_near_people(way, {{1, {1.3, -1.5}, {0, 1}}}), 0.7);
+  EXPECT_LT(speed_near_people(way, {{1, {0.9, -1.5}, {0, 1}}}), 0.1);
+  // The same person further away, or already across.
+  EXPECT_GT(speed_near_people(way, {{1, {1.3, -6}, {0, 1}}}), 10);
+  EXPECT_GT(speed_near_people(way, {{1, {1.3, 1}, {0, 1}}}), 10);
 }
 
-TEST(Caution, KeepsMovingToMakeRoomForSomebodyWhoComes)
+TEST(Caution, DoesNotWaitInTheLaneOfSomebody)
 {
-  EXPECT_NEAR(speed_near_people({{0, 0}, {5, 0}}, {{1, {1.5, 0.2}, {-1, 0}}}), 0.45, 0.1);
-  EXPECT_LT(speed_near_people({{0, 0}, {5, 0}}, {{1, {0.8, 0.8}, {0, -1}}}), 0.3);
+  // Somebody comes towards the robot, which is about to turn off.
+  EXPECT_GT(speed_near_people({{0, 0}, {0, 3}}, {{1, {3, 0.2}, {-1, 0}}}), 10);
+}
+
+TEST(Caution, KnowsTheLaneOfSomebody)
+{
+  const Person person{1, {0, 0}, {1, 0}};
+  EXPECT_TRUE(courier_core::in_the_lane_of(person, {3, 0.5}));
+  EXPECT_FALSE(courier_core::in_the_lane_of(person, {3, 1.0}));
+  EXPECT_FALSE(courier_core::in_the_lane_of(person, {-1, 0}));
+  EXPECT_FALSE(courier_core::in_the_lane_of(person, {8, 0}));
+}
+
+TEST(Caution, WaitsBesideTheLaneToTurnIntoIt)
+{
+  EXPECT_LT(speed_near_people({{0, 0}, {0, 3}}, {{1, {2.5, 1}, {-1, 0}}}), 0.5);
 }
 
 TEST(Caution, CreepsAroundSomebodyWhoStands)
