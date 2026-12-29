@@ -2,8 +2,8 @@
 
 Autonomous mobile robots in simulation. Every project has a branch of its own.
 
-| Project | Idea | Technologies |
+| Project | What makes it different | Technologies |
 | --- | --- | --- |
-| [Blackout Racer](https://github.com/mateusz13b/mobile-robotics/tree/blackout-racer) | Race through an unknown dark track using only a lidar | C++17, ROS 2 Jazzy, Gazebo Harmonic; reactive autonomous navigation without a map, collision avoidance, generated tracks |
-| [Kidnapped Robot](https://github.com/mateusz13b/mobile-robotics/tree/kidnapped-robot) | A robot carried to another place notices it and finds itself on the map | C++17, ROS 2 Jazzy, Gazebo Harmonic; particle filter (Monte Carlo localization), SLAM Toolbox, comparison with AMCL of Nav2 |
-| [Autonomous Cleaner](https://github.com/mateusz13b/mobile-robotics/tree/cleanup-robot) | A vacuum robot finds its way through a house to a chosen place | Python, ROS 2 Humble, RViz; A* path planning, path following, differential-drive simulation, URDF model, generated obstacles |
+| [Blackout Racer](https://github.com/mateusz13b/mobile-robotics/tree/blackout-racer) | **Speed without a map.** It sees an unknown track for the first time, decides 20 times a second from one lidar scan and races at 3 m/s. A safety gate stops any driver, human or autopilot, before a crash. 20 of 20 unseen tracks without a touch. | C++17, ROS 2 Jazzy, Gazebo Harmonic, gap following, lidar |
+| [Kidnapped Robot](https://github.com/mateusz13b/mobile-robotics/tree/kidnapped-robot) | **Knowing where it is.** Carried to another place, it notices by itself that its position is wrong and finds itself again, even among rooms that look the same. 100 of 100 kidnappings solved; AMCL, the standard of Nav2, solved 37. | C++17, ROS 2 Jazzy, Gazebo Harmonic, particle filter, SLAM Toolbox, Nav2 |
+| [Autonomous Cleaner](https://github.com/mateusz13b/mobile-robotics/tree/cleanup-robot) | **A whole job from start to end.** It decides what to fetch next, plans the way, fills its container, unloads at the station and can be interrupted by hand at any moment. 20 of 20 furnished houses cleaned completely. | Python, ROS 2 Humble, RViz, A\*, path following, state machine, URDF |
