@@ -8,10 +8,10 @@ setup(
                 ('share/cleaner_app',['package.xml'])],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Project contributors',
-    maintainer_email='maintainer@example.com',
+    maintainer='mateusz13b',
+    maintainer_email='110067163+mateusz13b@users.noreply.github.com',
     description='Python occupancy-grid simulation and safe single-goal navigation',
-    license='LicenseRef-Project-Notice',
+    license='MIT',
     tests_require=['pytest'],
     entry_points={'console_scripts':[
         'world_node = cleaner_app.ros.world_node:main',

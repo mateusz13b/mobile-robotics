@@ -12,6 +12,6 @@ setup(
         ('share/cleaner_bringup/rviz', glob('rviz/*')),
     ],
     install_requires=['setuptools'], zip_safe=True,
-    maintainer='Project contributors', maintainer_email='maintainer@example.com',
-    description='Launch configuration and maps for the cleaner demo.', license='LicenseRef-Project-Notice',
+    maintainer='mateusz13b', maintainer_email='110067163+mateusz13b@users.noreply.github.com',
+    description='Launch configuration and maps for the cleaner demo.', license='MIT',
 )

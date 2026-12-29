@@ -9,6 +9,6 @@ setup(
         ('share/cleaner_description/urdf', glob('urdf/*')),
     ],
     install_requires=['setuptools'], zip_safe=True,
-    maintainer='Project contributors', maintainer_email='maintainer@example.com',
-    description='SI-scale URDF vacuum cleaner model.', license='LicenseRef-Project-Notice',
+    maintainer='mateusz13b', maintainer_email='110067163+mateusz13b@users.noreply.github.com',
+    description='SI-scale URDF vacuum cleaner model.', license='MIT',
 )
