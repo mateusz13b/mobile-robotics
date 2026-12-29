@@ -12,5 +12,7 @@ global_costmap:
     ros__parameters:
       plugins: ["static_layer", "obstacle_layer", "inflation_layer", "keep_right_layer",
                 "people_layer"]
+      obstacle_layer:
+        scan: {topic: /scan_without_people}
       keep_right_layer: {plugin: "courier_nav::KeepRightLayer"}
       people_layer: {plugin: "courier_nav::PeopleLayer"}

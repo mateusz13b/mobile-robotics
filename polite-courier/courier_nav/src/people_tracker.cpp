@@ -1,6 +1,8 @@
-// Finds people around the robot: scan and map in, people with their speeds out.
+// Finds people around the robot: scan and map in, people with their speeds out, and the scan
+// without them for planning, where people are not walls but have a layer of their own.
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -42,6 +44,7 @@ public:
     buffer_.setCreateTimerInterface(std::make_shared<tf2_ros::CreateTimerROS>(
         get_node_base_interface(), get_node_timers_interface()));
     publisher_ = create_publisher<courier_msgs::msg::People>("people_seen", 10);
+    rest_publisher_ = create_publisher<LaserScan>("scan_without_people", rclcpp::SensorDataQoS());
     markers_ = create_publisher<visualization_msgs::msg::MarkerArray>("people_markers", 10);
     map_ = create_subscription<OccupancyGrid>(
       "map", rclcpp::QoS(1).transient_local(), [this](const OccupancyGrid & message) {
@@ -57,13 +60,16 @@ private:
     const auto lidar =
       buffer_.lookupTransform("map", scan->header.frame_id, scan->header.stamp).transform;
     const double heading = tf2::getYaw(lidar.rotation);
-    std::vector<Point> points;
+    std::vector<Point> points, all(scan->ranges.size());
+    std::vector<bool> hit(scan->ranges.size(), false);
     for (std::size_t i = 0; i < scan->ranges.size(); ++i) {
       const double range = scan->ranges[i];
       if (!(range > scan->range_min && range < range_)) {continue;}
       const double direction = heading + scan->angle_min + i * scan->angle_increment;
       const Point point{lidar.translation.x + range * std::cos(direction),
         lidar.translation.y + range * std::sin(direction)};
+      all[i] = point;
+      hit[i] = true;
       if (!plan_->solid_near(point, off_the_map_)) {points.push_back(point);}
     }
 
@@ -79,6 +85,18 @@ private:
       p.velocity.y = person.velocity.y;
     }
     publisher_->publish(message);
+
+    auto rest = *scan;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+      for (const auto & person : tracker_.people()) {
+        if (hit[i] && std::hypot(all[i].x - person.place.x, all[i].y - person.place.y) < 0.6 &&
+          !plan_->solid_near(all[i], off_the_map_))
+        {
+          rest.ranges[i] = std::numeric_limits<float>::quiet_NaN();
+        }
+      }
+    }
+    rest_publisher_->publish(rest);
     if (markers_->get_subscription_count() > 0) {show(message);}
   }
 
@@ -125,6 +143,7 @@ private:
   double range_;  // m; further away too few beams hit a leg
   rclcpp::Subscription<OccupancyGrid>::SharedPtr map_;
   rclcpp::Publisher<courier_msgs::msg::People>::SharedPtr publisher_;
+  rclcpp::Publisher<LaserScan>::SharedPtr rest_publisher_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr markers_;
 };
 

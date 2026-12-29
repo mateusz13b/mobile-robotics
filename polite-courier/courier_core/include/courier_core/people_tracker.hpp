@@ -22,6 +22,7 @@ struct PeopleTrackerConfig
   double apart = 0.35;  // m; people cannot be closer, so it is one person, seen twice
   double seen_error = 0.10;  // m; the middle of the legs is not the middle of the person
   double push = 1.5;  // m/s^2, how suddenly people change their speed
+  double fastest = 1.8;  // m/s
   double walked = 0.3;  // m to be taken for a person and not for a thing
   double memory = 1.0;  // s to keep expecting somebody who is not seen
 };
@@ -34,6 +35,8 @@ public:
 
   /// Take the points that are not on the map, in the frame of the map, and return the people.
   const std::vector<Person> & update(double time, const std::vector<Point> & points);
+
+  const std::vector<Person> & people() const {return people_;}
 
 private:
   /// A Kalman filter for a constant speed, with the same certainty along x and y.

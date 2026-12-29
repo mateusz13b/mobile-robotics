@@ -61,6 +61,26 @@ TEST(KeepRight, TheMiddleDoesNotDependOnWhereTheWayIs)
   }
 }
 
+TEST(KeepRight, DoorsDoNotInterruptTheCorridor)
+{
+  // Openings of 1.2 m on both sides around x = 5.
+  std::vector<bool> solid(200 * 200);
+  for (int row = 0; row < 200; ++row) {
+    for (int column = 0; column < 200; ++column) {
+      const double x = (column + 0.5) * 0.05, y = (row + 0.5) * 0.05;
+      solid[row * 200 + column] = std::abs(y - 5) > 1.3 && std::abs(x - 5) > 0.6;
+    }
+  }
+  const FloorPlan plan{200, 200, 0.05, {0, 0}, solid};
+  for (double x = 3; x < 7; x += 0.25) {
+    int here = 0;
+    for (const auto & p : oncoming_side(plan, straight(2, 8, 5), 0.05)) {
+      here += std::abs(p.x - x) < 0.06 && p.y > 4.7 && p.y < 6.35;
+    }
+    EXPECT_GT(here, 50) << x;
+  }
+}
+
 TEST(KeepRight, OnlyInCorridors)
 {
   EXPECT_TRUE(oncoming_side(corridor(1.2), straight(2, 8, 5), 0.05).empty());

@@ -98,6 +98,11 @@ const std::vector<Person> & PeopleTracker::update(double time, const std::vector
     t.person.place.y += place_gain * error.y;
     t.person.velocity.x += speed_gain * error.x;
     t.person.velocity.y += speed_gain * error.y;
+    const double speed = std::hypot(t.person.velocity.x, t.person.velocity.y);
+    if (speed > config_.fastest) {
+      t.person.velocity.x *= config_.fastest / speed;
+      t.person.velocity.y *= config_.fastest / speed;
+    }
     t.vv -= speed_gain * t.pv;
     t.pv *= 1 - place_gain;
     t.pp *= 1 - place_gain;
