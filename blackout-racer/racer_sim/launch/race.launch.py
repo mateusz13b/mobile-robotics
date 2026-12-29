@@ -9,7 +9,7 @@ from launch.actions import (
     SetLaunchConfiguration)
 from launch.conditions import IfCondition, LaunchConfigurationEquals, UnlessCondition
 from launch.event_handlers import OnShutdown
-from launch.substitutions import IfElseSubstitution, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -63,22 +63,10 @@ def generate_launch_description():
             'max_speed', default_value='3.0', description='Top speed of the autopilot in m/s'),
         OpaqueFunction(function=choose_track),
         IncludeLaunchDescription(
-            share('ros_gz_sim', 'launch', 'gz_sim.launch.py'),
+            share('rover_sim', 'launch', 'rover.launch.py'),
             launch_arguments={
-                'gz_args': [
-                    IfElseSubstitution(headless, '-s ', ''), '-r ', LaunchConfiguration('world')],
-                'on_exit_shutdown': 'true',
-            }.items()),
-        IncludeLaunchDescription(share('rover_description', 'launch', 'description.launch.py')),
-        Node(
-            package='ros_gz_sim', executable='create', output='screen',
-            arguments=['-name', 'rover', '-topic', 'robot_description',
-                       '-x', LaunchConfiguration('x'), '-y', LaunchConfiguration('y'),
-                       '-z', '0.02', '-Y', LaunchConfiguration('heading')]),
-        Node(
-            package='ros_gz_bridge', executable='parameter_bridge',
-            parameters=[{'config_file': share('racer_sim', 'config', 'bridge.yaml'),
-                         'use_sim_time': True}]),
+                name: LaunchConfiguration(name)
+                for name in ('world', 'x', 'y', 'heading', 'headless')}.items()),
         Node(
             package='racer_nodes', executable='safety_gate', output='screen',
             condition=IfCondition(LaunchConfiguration('gate')),

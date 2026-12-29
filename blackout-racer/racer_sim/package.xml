@@ -16,9 +16,7 @@
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>racer_nodes</exec_depend>
   <exec_depend>rclpy</exec_depend>
-  <exec_depend>rover_description</exec_depend>
-  <exec_depend>ros_gz_bridge</exec_depend>
-  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>rover_sim</exec_depend>
   <exec_depend>rviz2</exec_depend>
 
   <test_depend>ament_cmake_pytest</test_depend>
