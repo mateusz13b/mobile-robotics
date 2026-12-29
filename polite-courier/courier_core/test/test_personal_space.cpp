@@ -16,8 +16,9 @@ TEST(PersonalSpace, IsRoundWhenStanding)
 TEST(PersonalSpace, IsLongerWhereThePersonGoes)
 {
   const Person person{1, {0, 0}, {0, 1}};
-  EXPECT_GT(personal_space(person, {0, 1.5}), 0.3);
-  EXPECT_LT(personal_space(person, {0, -1.5}), 0.01);
+  EXPECT_GT(personal_space(person, {0, 3}), 0.7);
+  EXPECT_LT(personal_space(person, {0, 7}), 0.1);
+  EXPECT_LT(personal_space(person, {0, -1.8}), 0.01);
   EXPECT_NEAR(personal_space(person, {0.6, 0}), personal_space(person, {-0.6, 0}), 1e-9);
 }
 

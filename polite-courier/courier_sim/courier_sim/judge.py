@@ -10,7 +10,7 @@ import numpy as np
 ROBOT, PERSON = 0.28, 0.25  # m, radii
 CLOSE = 0.5  # m; a smaller gap is too close for comfort
 MOVING = 0.05  # m/s; a robot that stands still bothers nobody by being close
-PAUSE = 2.0  # s; what happens again sooner is still the same event
+PAUSE = 5.0  # s; what happens again sooner is still the same event
 ARRIVED = 0.6  # m from the place of delivery
 
 

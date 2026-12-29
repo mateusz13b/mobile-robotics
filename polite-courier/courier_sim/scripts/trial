@@ -71,7 +71,8 @@ def main():
     parser.add_argument('--seed', type=parse_seed, required=True)
     parser.add_argument('--driver', required=True)
     parser.add_argument('--out', type=Path, required=True, metavar='DIR')
-    parser.add_argument('--rate', type=float, default=3.0, help='times real time at most')
+    parser.add_argument('--rate', type=float, default=1.0,
+                        help='times real time; Nav2 plans by the clock on the wall, so not faster')
     parser.add_argument('--domain', type=int, default=61)
     parser.add_argument('--exam', action='store_true', help='allow the hospitals of the exam')
     parser.add_argument('--camera', action='store_true', help='keep what the robot sees')

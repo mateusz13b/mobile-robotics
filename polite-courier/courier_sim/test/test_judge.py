@@ -42,4 +42,4 @@ def test_standing_still_bothers_nobody():
 
 
 def test_people_who_had_to_stop():
-    assert judge(passing(1.5, in_the_way=[(1, 2), (2.5, 3), (6, 7)]), 0, 9.95, (5, 0)).stopped == 2
+    assert judge(passing(1.5, in_the_way=[(0, 1), (2.5, 3), (8.5, 9)]), 0, 9.95, (5, 0)).stopped == 2

@@ -15,7 +15,8 @@ foreach(dependency courier_core ${dependencies})
   find_package(${dependency} REQUIRED)
 endforeach()
 
-add_library(courier_plugins SHARED src/cautious_controller.cpp src/people_layer.cpp)
+add_library(courier_plugins SHARED src/cautious_controller.cpp src/keep_right_layer.cpp
+  src/people_layer.cpp)
 target_link_libraries(courier_plugins courier_core::courier_core)
 ament_target_dependencies(courier_plugins ${dependencies})
 pluginlib_export_plugin_description_file(nav2_core controller.xml)

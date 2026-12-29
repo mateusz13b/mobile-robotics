@@ -2,4 +2,7 @@
   <class type="courier_nav::PeopleLayer" base_class_type="nav2_costmap_2d::Layer">
     <description>Makes it costly to pass close to people, above all in front of them.</description>
   </class>
+  <class type="courier_nav::KeepRightLayer" base_class_type="nav2_costmap_2d::Layer">
+    <description>Makes the left side of corridors costly, seen along the present plan.</description>
+  </class>
 </library>

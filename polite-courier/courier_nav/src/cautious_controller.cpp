@@ -47,6 +47,7 @@ public:
     caution_.sudden = parameter("sudden", caution_.sudden);
     caution_.brake = parameter("brake", caution_.brake);
     caution_.creep = parameter("creep", caution_.creep);
+    caution_.aside = parameter("aside", caution_.aside);
     caution_.keep = parameter("keep", caution_.keep);
     caution_.foresee = parameter("foresee", caution_.foresee);
     const auto driver = parameter("driver", std::string(

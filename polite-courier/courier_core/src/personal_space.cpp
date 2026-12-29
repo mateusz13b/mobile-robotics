@@ -16,12 +16,13 @@ double personal_space(const Person & person, Point point, const PersonalSpaceCon
   }
   const double length = config.around + (along > 0 ? speed * config.ahead : 0);
   const double u = along / length, v = across / config.around;
-  return std::exp(-(u * u + v * v));
+  // Hardly less at the far end of the lane than close to the person, then falling quickly.
+  return std::exp(-((along > 0 ? u * u * u * u : u * u) + v * v));
 }
 
 double reach(const Person & person, const PersonalSpaceConfig & config)
 {
-  // At twice the length the space has faded to e^-4.
+  // At twice the length the space has faded to e^-4 or less.
   return 2 * (config.around +
          std::hypot(person.velocity.x, person.velocity.y) * config.ahead);
 }

@@ -54,7 +54,7 @@ TEST(Caution, SlowsDownTowardsABlindCorner)
     before = now;
   }
   EXPECT_LT(before, 0.7);
-  EXPECT_GE(before, 0.2);
+  EXPECT_GE(before, 0.3);
   // Once past the corner nothing is hidden any more.
   EXPECT_GT(blind_corner_speed(plan, {{10, 4.6}, {15, 4.6}}), 1);
 }
@@ -77,13 +77,20 @@ TEST(Caution, StopsForSomebodyWhoIsAboutToCross)
   EXPECT_GT(speed_near_people(way, {{1, {1, 1.2}, {1, 0}}}), 10);
 }
 
+TEST(Caution, KeepsMovingToMakeRoomForSomebodyWhoComes)
+{
+  EXPECT_NEAR(speed_near_people({{0, 0}, {5, 0}}, {{1, {1.5, 0.2}, {-1, 0}}}), 0.45, 0.1);
+  EXPECT_LT(speed_near_people({{0, 0}, {5, 0}}, {{1, {0.8, 0.8}, {0, -1}}}), 0.3);
+}
+
 TEST(Caution, CreepsAroundSomebodyWhoStands)
 {
   const double speed = speed_near_people({{0, 0}, {5, 0}}, {{1, {0.5, 0.4}, {0, 0}}});
-  EXPECT_NEAR(speed, 0.2, 1e-9);
+  EXPECT_NEAR(speed, 0.3, 1e-9);
 }
 
 TEST(Caution, DrivesOnWhenThePersonIsBehind)
 {
   EXPECT_GT(speed_near_people({{0, 0}, {5, 0}}, {{1, {-0.6, 0}, {-1, 0}}}), 10);
+  EXPECT_GT(speed_near_people({{0, 0}, {5, 0}}, {{1, {-0.9, 0}, {1, 0}}}), 10);
 }

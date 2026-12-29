@@ -13,20 +13,22 @@ namespace
 constexpr double kStep = 0.2;  // m between two points of the way that are looked at
 constexpr double kGrid = 0.2;  // m between two places where somebody could be hidden
 constexpr double kStands = 0.3;  // m/s; slower somebody does not count as walking
+constexpr double kAlong = 0.75;  // cosine; with a smaller angle somebody walks along the way
 constexpr double kFree = std::numeric_limits<double>::infinity();
 
-/// Call a function with points of the way and their distance along it until it returns true.
+/// Call a function with points of the way, its direction and the distance until it returns true.
 template<typename Function>
 void follow(const std::vector<Point> & way, double length, Function && at)
 {
   double gone = 0, next = 0;
   for (std::size_t i = 0; i + 1 < way.size(); ++i) {
     const double part = std::hypot(way[i + 1].x - way[i].x, way[i + 1].y - way[i].y);
+    if (part <= 0) {continue;}
+    const Point along{(way[i + 1].x - way[i].x) / part, (way[i + 1].y - way[i].y) / part};
     for (; next <= gone + part; next += kStep) {
       if (next > length) {return;}
-      const double t = part > 0 ? (next - gone) / part : 0;
-      if (at(Point{way[i].x + (way[i + 1].x - way[i].x) * t,
-            way[i].y + (way[i + 1].y - way[i].y) * t}, next)) {return;}
+      const double on = next - gone;
+      if (at(Point{way[i].x + along.x * on, way[i].y + along.y * on}, along, next)) {return;}
     }
     gone += part;
   }
@@ -48,7 +50,7 @@ double blind_corner_speed(
   const Point robot = way.front();
   const int reach = static_cast<int>(config.sudden / kGrid);
   double limit = kFree;
-  follow(way, config.look, [&](Point point, double gone) {
+  follow(way, config.look, [&](Point point, Point, double gone) {
       for (int row = -reach; row <= reach; ++row) {
         for (int column = -reach; column <= reach; ++column) {
           const Point hidden{point.x + column * kGrid, point.y + row * kGrid};
@@ -69,19 +71,27 @@ double speed_near_people(
 {
   double limit = kFree;
   for (const auto & person : people) {
-    follow(way, config.look, [&](Point point, double gone) {
-        // Where the person comes closest to this point within the time looked ahead.
+    const double vx = person.velocity.x, vy = person.velocity.y, speed = std::hypot(vx, vy);
+    bool behind = false;
+    follow(way, config.look, [&](Point point, Point direction, double gone) {
+        // To slow down in front of somebody who comes from behind would only hold them up.
+        behind = behind || (gone == 0 && (person.place.x - point.x) * direction.x +
+        (person.place.y - point.y) * direction.y < 0);
+        if (behind) {return true;}
         const double dx = point.x - person.place.x, dy = point.y - person.place.y;
-        const double vx = person.velocity.x, vy = person.velocity.y;
-        const double speed = vx * vx + vy * vy;
-        const double time = speed > 0.01 ?
-        std::clamp((dx * vx + dy * vy) / speed, 0.0, config.foresee) : 0;
+        // Where the person comes closest to this point within the time looked ahead.
+        const double time = speed > kStands ?
+        std::clamp((dx * vx + dy * vy) / (speed * speed), 0.0, config.foresee) : 0;
         if (std::hypot(dx - vx * time, dy - vy * time) > config.keep) {return false;}
-        // Behind somebody who walks away there is nothing to wait for.
-        if (gone < kStep / 2 && dx * vx + dy * vy < 0) {return false;}
         double allowed = stopping_speed(gone - kStep, config);
-        // Somebody who stands may be waiting for the robot, which then has to go around.
-        if (speed < kStands * kStands) {allowed = std::max(allowed, config.creep);}
+        const double along = std::abs(direction.x * vx + direction.y * vy);
+        if (speed < kStands) {
+          // Somebody who stands may be waiting for the robot, which then has to go around.
+          allowed = std::max(allowed, config.creep);
+        } else if (along > kAlong * speed) {
+          // Somebody who comes along the same way needs room, not a robot that stands there.
+          allowed = std::max(allowed, config.aside);
+        }
         limit = std::min(limit, allowed);
         return true;
       });

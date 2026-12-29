@@ -5,14 +5,10 @@ controller_server:
       plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
       desired_linear_vel: 0.7
 
-local_costmap:
-  local_costmap:
-    ros__parameters:
-      plugins: ["voxel_layer", "inflation_layer", "people_layer"]
-      people_layer: {plugin: "courier_nav::PeopleLayer"}
-
 global_costmap:
   global_costmap:
     ros__parameters:
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer", "people_layer"]
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer", "keep_right_layer",
+                "people_layer"]
+      keep_right_layer: {plugin: "courier_nav::KeepRightLayer"}
       people_layer: {plugin: "courier_nav::PeopleLayer"}
