@@ -70,7 +70,7 @@ bool in_the_lane_of(const Person & person, Point point, const CautionConfig & co
   if (speed < kStands) {return false;}
   const double dx = point.x - person.place.x, dy = point.y - person.place.y;
   const double ahead = (dx * vx + dy * vy) / speed, aside = (dx * vy - dy * vx) / speed;
-  return ahead > 0 && ahead < speed * config.foresee && std::abs(aside) < config.keep;
+  return ahead > 0 && ahead < speed * config.foresee && std::abs(aside) < config.lane;
 }
 
 double speed_near_people(
@@ -94,8 +94,11 @@ double speed_near_people(
         std::clamp((dx * vx + dy * vy) / (speed * speed), 0.0, config.foresee) : 0;
         if (std::hypot(dx - vx * time, dy - vy * time) > config.keep) {return false;}
         double allowed = stopping_speed(gone - kStep, config);
-        // Somebody who stands may be waiting for the robot, which then has to go around.
-        if (speed < kStands) {allowed = std::max(allowed, config.creep);}
+        // Somebody who stands may be waiting for the robot, which then has to go around, but
+        // not so close that it could touch them.
+        if (speed < kStands && std::hypot(dx, dy) > config.body) {
+          allowed = std::max(allowed, config.creep);
+        }
         limit = std::min(limit, allowed);
         return true;
       });

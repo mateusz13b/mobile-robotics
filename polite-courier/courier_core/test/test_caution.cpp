@@ -86,10 +86,16 @@ TEST(Caution, DoesNotWaitInTheLaneOfSomebody)
 TEST(Caution, KnowsTheLaneOfSomebody)
 {
   const Person person{1, {0, 0}, {1, 0}};
-  EXPECT_TRUE(courier_core::in_the_lane_of(person, {3, 0.5}));
+  EXPECT_TRUE(courier_core::in_the_lane_of(person, {3, 0.3}));
   EXPECT_FALSE(courier_core::in_the_lane_of(person, {3, 1.0}));
   EXPECT_FALSE(courier_core::in_the_lane_of(person, {-1, 0}));
   EXPECT_FALSE(courier_core::in_the_lane_of(person, {8, 0}));
+}
+
+TEST(Caution, WaitsInADoorWhenOnlyItsNoseIsInTheLane)
+{
+  // The robot comes out of a door, 0.6 m from the line somebody walks along.
+  EXPECT_LT(speed_near_people({{0, 0}, {0, 3}}, {{1, {-3, 0.6}, {1.2, 0}}}), 0.1);
 }
 
 TEST(Caution, WaitsBesideTheLaneToTurnIntoIt)

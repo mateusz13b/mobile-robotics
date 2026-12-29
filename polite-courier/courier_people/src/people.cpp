@@ -37,6 +37,7 @@ constexpr double kAside = 0.65;  // m; and no further than this to the side
 constexpr double kDodge = 0.45;  // m that people step aside
 constexpr double kNotice = 2.5;  // m; from this distance on they do
 constexpr double kSidestep = 0.5;  // m/s
+constexpr double kBody = 0.6;  // m between the middles; closer people do not come by themselves
 constexpr double kClear = 0.25;  // m more in both directions until a person walks on
 constexpr double kPatience = 6.0;  // s until a blocked person turns back
 constexpr double kPublish = 0.05;  // s between two messages
@@ -104,6 +105,7 @@ public:
     const auto robot = robot_ == sim::kNullEntity ? nullptr : ecm.Component<components::Pose>(robot_);
     for (auto & person : people_) {
       if (person.entity == sim::kNullEntity && !find(person, ecm)) {continue;}
+      const auto before = person;
       if (robot) {step_aside(person, robot->Data(), dt);}
       if (robot && blocked(person, robot->Data())) {
         person.held += dt;
@@ -115,6 +117,11 @@ public:
       } else {
         person.held = 0;
         walk(person, dt);
+      }
+      if (robot && walks_into(before, person, robot->Data())) {
+        person.place = before.place;
+        person.dodge = before.dodge;
+        person.held = before.held + dt;
       }
       show(person, ecm);
     }
@@ -176,6 +183,13 @@ private:
     const auto change = wanted - person.dodge;
     const double length = change.Length();
     if (length > 1e-6) {person.dodge += change * std::min(1.0, kSidestep * dt / length);}
+  }
+
+  static bool walks_into(const Person & before, const Person & now, const Pose3d & robot)
+  {
+    const Vector2d middle(robot.X(), robot.Y());
+    const double distance = (now.place + now.dodge).Distance(middle);
+    return distance < kBody && distance < (before.place + before.dodge).Distance(middle);
   }
 
   static bool blocked(const Person & person, const Pose3d & robot)

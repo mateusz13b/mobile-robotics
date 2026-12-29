@@ -8,6 +8,7 @@
 #include "conversions.hpp"
 #include "courier_core/personal_space.hpp"
 #include "courier_msgs/msg/people.hpp"
+#include "nav2_costmap_2d/cost_values.hpp"
 #include "nav2_costmap_2d/layer.hpp"
 #include "nav2_costmap_2d/layered_costmap.hpp"
 #include "pluginlib/class_list_macros.hpp"
@@ -78,7 +79,11 @@ public:
         for (int i = std::max(min_i, low_i); i < std::min(max_i, high_i + 1); ++i) {
           courier_core::Point point;
           grid.mapToWorld(i, j, point.x, point.y);
-          const auto cost = static_cast<unsigned char>(
+          // The robot cannot be where a person is; everywhere else it is only impolite.
+          const bool body =
+            std::hypot(point.x - person.place.x, point.y - person.place.y) < body_;
+          const auto cost = body ? nav2_costmap_2d::INSCRIBED_INFLATED_OBSTACLE :
+            static_cast<unsigned char>(
             cost_ * courier_core::personal_space(person, point, space_));
           const auto old = grid.getCost(i, j);
           if (old != nav2_costmap_2d::NO_INFORMATION && cost > old) {grid.setCost(i, j, cost);}
@@ -118,7 +123,8 @@ private:
   }
 
   courier_core::PersonalSpaceConfig space_;
-  double cost_ = 220;  // in the middle of a person; from 253 on the way would be closed
+  double cost_ = 220;  // of the space close to a person; from 253 on the way would be closed
+  double body_ = 0.5;  // m between the middles of the robot and a person who touch
   double patience_ = 0.5;  // s; older news about people is not used
   std::mutex mutex_;
   courier_msgs::msg::People latest_;

@@ -15,6 +15,8 @@ struct CautionConfig
   double reaction = 0.3;  // s
   double creep = 0.3;  // m/s; the way around a corner opens only if the robot goes on
   double keep = 0.75;  // m between the middles of the robot and a person, to stop at
+  double body = 0.6;  // m between the middles, just before they touch
+  double lane = 0.45;  // m to both sides of somebody; at its edge they still get past the robot
   double foresee = 4.5;  // s to think ahead of people
 };
 
@@ -33,7 +35,7 @@ bool in_the_lane_of(const Person & person, Point point, const CautionConfig & co
 /// The highest speed at which the robot can stop before it gets too close to somebody.
 ///
 /// It is zero to let somebody pass whose lane the robot would enter. In the lane already, it does
-/// not wait there. It creeps around people who stand, and those behind it do not count.
+/// not wait there, because nobody would get past. It creeps around people who stand, and those behind it do not count.
 double speed_near_people(
   const std::vector<Point> & way, const std::vector<Person> & people,
   const CautionConfig & config = {});
