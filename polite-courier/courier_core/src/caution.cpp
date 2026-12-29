@@ -12,6 +12,7 @@ namespace
 
 constexpr double kStep = 0.2;  // m between two points of the way that are looked at
 constexpr double kGrid = 0.2;  // m between two places where somebody could be hidden
+constexpr double kStands = 0.3;  // m/s; slower somebody does not count as walking
 constexpr double kFree = std::numeric_limits<double>::infinity();
 
 /// Call a function with points of the way and their distance along it until it returns true.
@@ -78,7 +79,10 @@ double speed_near_people(
         if (std::hypot(dx - vx * time, dy - vy * time) > config.keep) {return false;}
         // Behind somebody who walks away there is nothing to wait for.
         if (gone < kStep / 2 && dx * vx + dy * vy < 0) {return false;}
-        limit = std::min(limit, stopping_speed(gone - kStep, config));
+        double allowed = stopping_speed(gone - kStep, config);
+        // Somebody who stands may be waiting for the robot, which then has to go around.
+        if (speed < kStands * kStands) {allowed = std::max(allowed, config.creep);}
+        limit = std::min(limit, allowed);
         return true;
       });
   }

@@ -77,6 +77,12 @@ TEST(Caution, StopsForSomebodyWhoIsAboutToCross)
   EXPECT_GT(speed_near_people(way, {{1, {1, 1.2}, {1, 0}}}), 10);
 }
 
+TEST(Caution, CreepsAroundSomebodyWhoStands)
+{
+  const double speed = speed_near_people({{0, 0}, {5, 0}}, {{1, {0.5, 0.4}, {0, 0}}});
+  EXPECT_NEAR(speed, 0.2, 1e-9);
+}
+
 TEST(Caution, DrivesOnWhenThePersonIsBehind)
 {
   EXPECT_GT(speed_near_people({{0, 0}, {5, 0}}, {{1, {-0.6, 0}, {-1, 0}}}), 10);

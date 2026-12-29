@@ -5,6 +5,11 @@ controller_server:
     progress_checker: {required_movement_radius: 0.3, movement_time_allowance: 15.0}
     general_goal_checker: {xy_goal_tolerance: 0.3, yaw_goal_tolerance: 3.2}
 
+bt_navigator:
+  ros__parameters:
+    # Counted by the clock on the wall, so too short when the simulation runs faster than that.
+    default_server_timeout: 500
+
 local_costmap:
   local_costmap:
     ros__parameters:

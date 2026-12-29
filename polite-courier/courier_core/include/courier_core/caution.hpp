@@ -28,7 +28,7 @@ double blind_corner_speed(
   const FloorPlan & plan, const std::vector<Point> & way, const CautionConfig & config = {});
 
 /// The highest speed at which the robot can stop before it gets too close to somebody, zero to
-/// let them pass.
+/// let them pass. Around somebody who stands it creeps.
 double speed_near_people(
   const std::vector<Point> & way, const std::vector<Person> & people,
   const CautionConfig & config = {});

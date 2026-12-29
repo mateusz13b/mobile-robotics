@@ -37,6 +37,14 @@ def test_places_are_free_and_apart(seed):
         assert not hospital.solid[row - reach:row + reach, column - reach:column + reach].any()
 
 
+def test_nobody_stands_where_a_parcel_goes():
+    for seed in SEEDS:
+        hospital = generate(seed)
+        stops = [p[:2] for person in hospital.people for p in person.route if p[2] > 0]
+        for x, y, _ in hospital.deliveries:
+            assert all(np.hypot(x - u, y - v) > 1.5 for u, v in stops)
+
+
 def test_corridors_let_a_person_and_the_robot_pass():
     for seed in SEEDS:
         hospital = generate(seed)

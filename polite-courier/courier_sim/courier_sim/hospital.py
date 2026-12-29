@@ -196,13 +196,16 @@ def draw(rng, seed):
 
     start = (WALL * CELL + 1.0, middles[0], 0.0)
     reachable = reachable_from((cells(start[1]), cells(start[0])), solid)
-    places = [(*room.inside(1.1), math.pi / 2 * (-1 if room.north else 1)) for room in rooms]
+    people, visited = draw_people(rng, rooms, middles, passages)
+    # Not where people come and stand themselves, or nobody could deliver there.
+    places = [(*room.inside(1.1), math.pi / 2 * (-1 if room.north else 1))
+              for room in rooms if room not in visited]
+    if len(places) < DELIVERIES:
+        return None
     if not all(reachable[cells(y), cells(x)] for x, y, _ in places):
         return None
-    people = draw_people(rng, rooms, middles, passages)
-    order = rng.sample(range(len(rooms)), DELIVERIES)
     return Hospital(seed, solid, tuple(items), tuple(rooms), tuple(middles), people, start,
-                    tuple(places[i] for i in order))
+                    tuple(rng.sample(places, DELIVERIES)))
 
 
 def furnish(rng, rooms, middles, corridors, passages, width):
@@ -234,7 +237,7 @@ def furnish(rng, rooms, middles, corridors, passages, width):
 
 
 def draw_people(rng, rooms, middles, passages):
-    """Return two people who walk around the corridors and four who go from room to room."""
+    """Return two people who walk around, four who go from room to room, and these rooms."""
     south, north = middles
     west, east = passages
     lane = LANE
@@ -246,7 +249,8 @@ def draw_people(rng, rooms, middles, passages):
                    (west + lane, north - lane, 0), (east - lane, north - lane, 0)])
     pairs = [(a, b) for a in rooms for b in rooms
              if a.corridor == b.corridor and b.door - a.door > 5.0]
-    for a, b in rng.sample(pairs, min(4, len(pairs))):
+    chosen = rng.sample(pairs, min(4, len(pairs)))
+    for a, b in chosen:
         y = middles[a.corridor]
         routes.append([
             (*a.inside(0.9), rng.uniform(2, 8)), (*a.inside(-0.2), 0),
@@ -261,7 +265,7 @@ def draw_people(rng, rooms, middles, passages):
         people.append(Person(f'person_{i}', look, round(speed, 2), tuple(
             tuple(round(v, 3) for v in p) for p in route[turn:] + route[:turn]),
             round(rng.uniform(0, 3), 2)))
-    return tuple(people)
+    return tuple(people), [room for pair in chosen for room in pair]
 
 
 WALL_HEIGHT = 2.4
