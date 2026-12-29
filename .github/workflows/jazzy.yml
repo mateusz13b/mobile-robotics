@@ -44,5 +44,7 @@ jobs:
       - name: Test
         run: |
           source install/setup.bash
-          colcon test --event-handlers console_direct+ --ctest-args ${{ matrix.tests }}
+          # One package after another: two simulations at once would hear each other.
+          colcon test --executor sequential --event-handlers console_direct+ \
+            --ctest-args ${{ matrix.tests }}
           colcon test-result --verbose
