@@ -1,0 +1,5 @@
+<library path="courier_plugins">
+  <class type="courier_nav::CautiousController" base_class_type="nav2_core::Controller">
+    <description>Lets another controller drive, but slower at blind corners and near people.</description>
+  </class>
+</library>

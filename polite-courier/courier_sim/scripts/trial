@@ -8,20 +8,62 @@ import sys
 import time
 
 from action_msgs.msg import GoalStatus
-from courier_sim.hospital import EXAM, generate, parse_seed
+from courier_msgs.msg import People
+from courier_sim.hospital import DELIVERIES, EXAM, generate, parse_seed
 from courier_sim.judge import judge, Track
 from geometry_msgs.msg import PoseArray
 from kidnap_sim.simulation import isolate, Launch
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path as RosPath
 import numpy as np
+from PIL import Image
 import rclpy
 from rclpy.action import ActionClient
 from rclpy.parameter import Parameter
+from sensor_msgs.msg import Image as ImageMessage
+from std_msgs.msg import Float32
 
 LIMIT = 150.0  # s for one delivery
 HAND_OVER = 3.0  # s at every place
 SAMPLE = 0.05  # s
+
+
+class Film:
+    """Keeps the pictures of the camera and what the robot planned and saw."""
+
+    def __init__(self, node, path):
+        self.directory = path.with_name(f'{path.name}_film')
+        self.directory.mkdir(exist_ok=True)
+        self.plans, self.limits, self.seen = [], [], []
+
+        def stamp(message):
+            return message.header.stamp.sec + message.header.stamp.nanosec * 1e-9
+
+        def on_image(message):
+            picture = Image.frombytes('RGB', (message.width, message.height), bytes(message.data))
+            picture.save(self.directory / f'{stamp(message):09.3f}.jpg', quality=92)
+
+        def on_plan(message):
+            self.plans.append([stamp(message), [
+                [round(p.pose.position.x, 2), round(p.pose.position.y, 2)]
+                for p in message.poses[::4]]])
+
+        def on_seen(message):
+            self.now = stamp(message)
+            self.seen.append([self.now, [
+                [p.position.x, p.position.y, p.velocity.x, p.velocity.y] for p in message.people]])
+
+        self.now = 0.0
+        node.create_subscription(ImageMessage, 'camera', on_image, 30)
+        node.create_subscription(RosPath, 'plan', on_plan, 10)
+        node.create_subscription(People, 'people_seen', on_seen, 10)
+        node.create_subscription(
+            Float32, 'speed_limit_caution',
+            lambda m: self.limits.append([self.now, m.data]), 10)
+
+    def save(self):
+        (self.directory / 'film.json').write_text(json.dumps({
+            'plans': self.plans, 'limits': self.limits, 'seen': self.seen}))
 
 
 def main():
@@ -32,6 +74,8 @@ def main():
     parser.add_argument('--rate', type=float, default=3.0, help='times real time at most')
     parser.add_argument('--domain', type=int, default=61)
     parser.add_argument('--exam', action='store_true', help='allow the hospitals of the exam')
+    parser.add_argument('--camera', action='store_true', help='keep what the robot sees')
+    parser.add_argument('--deliveries', type=int, default=DELIVERIES, help='only the first ones')
     arguments = parser.parse_args()
     if arguments.seed in EXAM and not arguments.exam:
         parser.error('this hospital is kept for the final exam; only --exam allows it')
@@ -41,7 +85,8 @@ def main():
 
     isolate(arguments.domain)
     with Launch(f'{path}.log', 'courier_sim', 'hospital.launch.py', seed=arguments.seed,
-                driver=arguments.driver, headless='true', rate=arguments.rate) as simulation:
+                driver=arguments.driver, headless='true', rate=arguments.rate,
+                camera=str(arguments.camera).lower()) as simulation:
         rclpy.init()
         node = rclpy.create_node('trial', parameter_overrides=[
             Parameter('use_sim_time', Parameter.Type.BOOL, True)])
@@ -60,6 +105,8 @@ def main():
                                 2 * math.atan2(p.orientation.z, p.orientation.w)))
 
         node.create_subscription(PoseArray, 'people', on_people, 10)
+        if arguments.camera:
+            film = Film(node, path)
         node.create_subscription(Odometry, 'ground_truth', on_truth, 50)
         navigate = ActionClient(node, NavigateToPose, 'navigate_to_pose')
 
@@ -78,7 +125,7 @@ def main():
         spin(lambda: moments and navigate.server_is_ready(), 90, 'nothing to drive')
         wait(2.0)
         legs = []
-        for x, y, heading in hospital.deliveries:
+        for x, y, heading in hospital.deliveries[:arguments.deliveries]:
             goal = NavigateToPose.Goal()
             goal.pose.header.frame_id = 'map'
             goal.pose.pose.position.x, goal.pose.pose.position.y = x, y
@@ -104,6 +151,8 @@ def main():
                          'reported': bool(result.done() and
                                           result.result().status == GoalStatus.STATUS_SUCCEEDED)})
             wait(HAND_OVER)
+        if arguments.camera:
+            film.save()
         node.destroy_node()
         rclpy.shutdown()
 

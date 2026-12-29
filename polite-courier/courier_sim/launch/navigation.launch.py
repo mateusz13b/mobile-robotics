@@ -1,7 +1,8 @@
 """Localizes the robot on a map and lets Nav2 drive it with the chosen driver."""
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -35,6 +36,9 @@ def generate_launch_description():
                  'use_sim_time': True, 'start_known': True,
                  **{f'start_{name}': ParameterValue(LaunchConfiguration(name), value_type=float)
                     for name in ('x', 'y', 'heading')}}]),
+        Node(package='courier_nav', executable='people_tracker', output='screen',
+             parameters=[{'use_sim_time': True}], condition=IfCondition(PythonExpression(
+                 ["'", LaunchConfiguration('driver'), "' in ('layer', 'caution', 'own')"]))),
         server('nav2_controller', 'controller_server', ('cmd_vel', 'cmd_vel_nav')),
         server('nav2_planner', 'planner_server'),
         server('nav2_behaviors', 'behavior_server', ('cmd_vel', 'cmd_vel_nav')),

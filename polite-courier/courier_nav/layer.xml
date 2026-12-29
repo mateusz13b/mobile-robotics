@@ -1,0 +1,5 @@
+<library path="courier_plugins">
+  <class type="courier_nav::PeopleLayer" base_class_type="nav2_costmap_2d::Layer">
+    <description>Makes it costly to pass close to people, above all in front of them.</description>
+  </class>
+</library>

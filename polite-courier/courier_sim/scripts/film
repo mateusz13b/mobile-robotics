@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""
+Make a film of trials recorded with --camera: what the robot saw, and the hospital from above.
+
+Several trials of the same hospital are shown one below the other, each from the same moment of
+its delivery on.
+"""
+import argparse
+import json
+import math
+from pathlib import Path
+
+from courier_sim.hospital import CELL, generate
+from courier_sim.judge import gaps, PERSON, ROBOT, speeds, Track
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+EYE = 640, 360  # pixels, of what the robot sees
+MAP = 460  # pixels, width of the part of the hospital shown
+VIEW = 7.0  # m, height of that part
+HEAD = 34  # pixels
+WALL, FLOOR, THING = (58, 66, 78), (247, 248, 246), (176, 184, 190)
+ROBOT_COLOUR, PLAN, PERSON_COLOUR = (232, 110, 30), (40, 120, 215), (60, 150, 90)
+SPACE, BAD = (250, 205, 150), (214, 40, 48)
+
+
+def font(size):
+    return ImageFont.load_default(size)
+
+
+class Trial:
+    def __init__(self, stem, title, hospital):
+        self.title, self.hospital = title, hospital
+        data = np.load(f'{stem}.npz')
+        self.track = Track(data['time'], data['robot'], data['people'])
+        self.heading = data['heading']
+        self.gaps, self.speeds = gaps(self.track), speeds(self.track)
+        self.legs = json.loads(Path(f'{stem}.json').read_text())['legs']
+        directory = Path(f'{stem}_film')
+        film = json.loads((directory / 'film.json').read_text())
+        self.plans, self.limits = film['plans'], film['limits']
+        self.pictures = sorted(directory.glob('*.jpg'))
+        self.times = np.array([float(p.stem) for p in self.pictures])
+        self.scale = EYE[1] / VIEW  # pixels per metre
+        rows, columns = hospital.solid.shape
+        floor = np.full((rows, columns, 3), FLOOR, np.uint8)
+        floor[hospital.solid] = WALL
+        for item in hospital.items:
+            a = item.area
+            floor[a.y0:a.y1, a.x0:a.x1] = THING
+        size = [round(cells * CELL * self.scale) for cells in (columns, rows)]
+        self.floor = Image.fromarray(floor[::-1]).resize(size, Image.Resampling.BILINEAR)
+
+    def latest(self, rows, time):
+        """Return the last of the rows that begin with a time, None before the first."""
+        i = np.searchsorted([row[0] for row in rows], time, side='right') - 1
+        return rows[i][1] if i >= 0 else None
+
+    def frame(self, time):
+        i = min(np.searchsorted(self.track.time, time), len(self.track.time) - 1)
+        image = Image.new('RGB', (EYE[0] + MAP, EYE[1] + HEAD), 'white')
+        picture = Image.open(self.pictures[
+            min(np.searchsorted(self.times, time), len(self.times) - 1)])
+        image.paste(picture.resize(EYE, Image.Resampling.LANCZOS), (0, HEAD))
+        image.paste(self.above(i, time), (EYE[0], HEAD))
+
+        draw = ImageDraw.Draw(image)
+        gap, speed = self.gaps[i], self.speeds[i]
+        draw.text((10, 5), self.title, fill='black', font=font(20))
+        text = f'{speed:.1f} m/s    nearest person {max(gap, 0):.1f} m'
+        close = gap < 0.5 and speed > 0.05
+        draw.text((image.width - 10, 6), text, fill=BAD if close else (70, 78, 90),
+                  font=font(18), anchor='ra')
+        if self.track.people[i, :, 2].any():
+            draw.rounded_rectangle((12, HEAD + 12, 292, HEAD + 46), 8, fill=BAD)
+            draw.text((24, HEAD + 18), 'somebody had to stop', fill='white', font=font(20))
+        return image
+
+    def above(self, i, time):
+        big = 2  # draw larger and shrink, for smooth edges
+        x, y = self.track.robot[i]
+        wide, high = MAP / self.scale, EYE[1] / self.scale
+        w, h = self.hospital.size
+        left = min(max(x - wide / 2, 0), w - wide)
+        top = min(max(y + high / 2, high), h)
+        crop = self.floor.crop((round(left * self.scale), round((h - top) * self.scale),
+                                round(left * self.scale) + MAP,
+                                round((h - top) * self.scale) + EYE[1]))
+        view = crop.resize((MAP * big, EYE[1] * big))
+        draw = ImageDraw.Draw(view)
+        s = self.scale * big
+
+        def at(px, py):
+            return (px - left) * s, (top - py) * s
+
+        def disk(px, py, radius, **colours):
+            cx, cy = at(px, py)
+            draw.ellipse((cx - radius * s, cy - radius * s, cx + radius * s, cy + radius * s),
+                         **colours)
+
+        people = self.track.people[i]
+        for px, py, _ in people:
+            disk(px, py, PERSON + 0.5, fill=SPACE)
+        plan = self.latest(self.plans, time)
+        if plan and len(plan) > 1:
+            draw.line([at(*p) for p in plan], fill=PLAN, width=5, joint='curve')
+        before = max(i - 10, 0)
+        for (px, py, held), (ox, oy, _) in zip(people, self.track.people[before]):
+            disk(px, py, PERSON, fill=BAD if held else PERSON_COLOUR)
+            if math.dist((px, py), (ox, oy)) > 0.1:
+                heading = math.atan2(py - oy, px - ox)
+                draw.line([at(px, py), at(px + 0.6 * math.cos(heading),
+                                          py + 0.6 * math.sin(heading))],
+                          fill=PERSON_COLOUR, width=6)
+        disk(x, y, ROBOT, fill=ROBOT_COLOUR)
+        a = self.heading[i]
+        draw.line([at(x, y), at(x + ROBOT * math.cos(a), y + ROBOT * math.sin(a))], fill='white',
+                  width=7)
+        return view.resize((MAP, EYE[1]), Image.Resampling.LANCZOS)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--trials', type=Path, required=True, metavar='DIR')
+    parser.add_argument('--with', dest='drivers', nargs='+', required=True,
+                        help='drivers and their titles, such as "own=This project"')
+    parser.add_argument('--delivery', type=int, default=1, help='number, from 1')
+    parser.add_argument('--after', type=float, default=0.0, help='s to leave out at its beginning')
+    parser.add_argument('--seconds', type=float, default=20.0)
+    parser.add_argument('--speed', type=float, default=1.5, help='times real time')
+    parser.add_argument('--fps', type=int, default=10)
+    parser.add_argument('--width', type=int, default=0, help='pixels, to make it smaller')
+    parser.add_argument('--out', type=Path, required=True, help='.gif or .mp4')
+    arguments = parser.parse_args()
+
+    hospital = generate(arguments.seed)
+    trials = [Trial(arguments.trials / f'{arguments.seed}_{name}', title or name, hospital)
+              for name, _, title in (d.partition('=') for d in arguments.drivers)]
+    frames = []
+    for past in np.arange(0, arguments.seconds, arguments.speed / arguments.fps):
+        parts = [t.frame(t.legs[arguments.delivery - 1]['begin'] + arguments.after + past)
+                 for t in trials]
+        frame = Image.new('RGB', (parts[0].width, sum(p.height for p in parts)))
+        for i, part in enumerate(parts):
+            frame.paste(part, (0, sum(p.height for p in parts[:i])))
+        if arguments.width:
+            frame = frame.resize((arguments.width, round(
+                frame.height * arguments.width / frame.width / 2) * 2), Image.Resampling.LANCZOS)
+        frames.append(frame)
+    if arguments.out.suffix == '.mp4':
+        import cv2
+        video = cv2.VideoWriter(str(arguments.out), cv2.VideoWriter_fourcc(*'mp4v'),
+                                arguments.fps, frames[0].size)
+        for frame in frames:
+            video.write(np.asarray(frame)[:, :, ::-1])
+        video.release()
+    else:
+        frames = [f.quantize(128, dither=Image.Dither.NONE) for f in frames]
+        frames[0].save(arguments.out, save_all=True, append_images=frames[1:],
+                       duration=1000 // arguments.fps, loop=0, optimize=True)
+    print(f'{arguments.out}: {len(frames)} frames, {arguments.out.stat().st_size / 1e6:.1f} MB')
+
+
+main()
