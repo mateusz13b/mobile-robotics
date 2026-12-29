@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>kidnap_nodes</name>
+  <version>0.1.0</version>
+  <description>The ROS 2 node around the particle filter of Kidnapped Robot.</description>
+  <maintainer email="110067163+mateusz13b@users.noreply.github.com">Matvii Boltian</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>geometry_msgs</depend>
+  <depend>kidnap_core</depend>
+  <depend>message_filters</depend>
+  <depend>nav_msgs</depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>tf2_ros</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

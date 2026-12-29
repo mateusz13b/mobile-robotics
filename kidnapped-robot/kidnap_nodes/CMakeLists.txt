@@ -1,0 +1,28 @@
+cmake_minimum_required(VERSION 3.22)
+project(kidnap_nodes)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)
+endif()
+add_compile_options(-Wall -Wextra -Wpedantic)
+
+find_package(ament_cmake REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(kidnap_core REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(nav_msgs REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(sensor_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
+
+add_executable(localizer src/localizer.cpp)
+target_link_libraries(localizer kidnap_core::kidnap_core)
+ament_target_dependencies(localizer
+  geometry_msgs message_filters nav_msgs rclcpp sensor_msgs std_msgs tf2 tf2_geometry_msgs tf2_ros)
+install(TARGETS localizer DESTINATION lib/${PROJECT_NAME})
+
+ament_package()

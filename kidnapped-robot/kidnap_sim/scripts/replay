@@ -13,15 +13,18 @@ from kidnap_sim.judge import compose, judge, Stamped
 from kidnap_sim.simulation import end_group, isolate, Launch
 from nav_msgs.msg import Odometry
 import rclpy
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rosbag2_interfaces.srv import Resume
+from std_msgs.msg import Bool
 from tf2_msgs.msg import TFMessage
 
 LOCALIZATIONS = {
+    'own': ('localizer.launch.py', {}),
     'amcl': ('amcl.launch.py', {}),
     # The values the AMCL documentation recommends for recovery.
     'amcl_recovery': ('amcl.launch.py', {'alpha_slow': 0.001, 'alpha_fast': 0.1}),
 }
-SURE = 0.5  # m, standard deviation of the position
+SURE = 0.5  # m, AMCL counts as sure below this standard deviation of its position
 CONNECT = 2.0  # s of real time for everybody to find the player before it plays
 
 
@@ -75,6 +78,9 @@ def main():
 
         node.create_subscription(TFMessage, 'tf', on_tf, 100)
         node.create_subscription(PoseWithCovarianceStamped, 'amcl_pose', on_belief, 10)
+        node.create_subscription(
+            Bool, 'sure', lambda m: latest.update(sure=m.data),
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         node.create_subscription(Odometry, 'odom', on_odom, 100)
         node.create_subscription(Odometry, 'ground_truth', on_truth, 100)
 
