@@ -104,7 +104,7 @@ def main():
         text = 'before the kidnapping' if since < 0 else f'{since:.0f} s after the kidnapping'
         ImageDraw.Draw(frame).text((frame.width - 8, 3), text, fill='black', font=font(17),
                                    anchor='ra')
-        frames.append(frame.quantize(48, dither=Image.Dither.NONE))
+        frames.append(frame.quantize(128, dither=Image.Dither.NONE))
     frames[0].save(arguments.out, save_all=True, append_images=frames[1:], duration=100, loop=0,
                    optimize=True)
     print(f'{arguments.out}: {len(frames)} frames, {arguments.out.stat().st_size / 1e6:.1f} MB')
