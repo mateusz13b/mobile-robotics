@@ -287,7 +287,7 @@ def box(name, rect, z, height, colour, grow=0.0, solid=True):
     return ''.join(parts)
 
 
-def world(hospital, template, rate):
+def world(hospital, template, rate, ceiling=False):
     """Return the SDF of the hospital with its furniture and people."""
     sdf = ET.parse(template)
     root = sdf.find('world')
@@ -302,6 +302,19 @@ def world(hospital, template, rate):
         parts.append(box(f'strip_{i}', rect, STRIP[0], STRIP[1], STRIP_COLOUR, 0.01, False))
     root.append(ET.fromstring('<model name="walls"><static>true</static><link name="link">'
                               f'{"".join(parts)}</link></model>'))
+    if ceiling:
+        rows, columns = hospital.solid.shape
+        parts = [box('panel', Rect(0, 0, columns, rows), WALL_HEIGHT + 0.03, 0.02,
+                     (0.95, 0.96, 0.96), solid=False)]
+        for i, middle in enumerate(hospital.corridors):
+            for j in range(cells(1.5), columns - cells(1.5), cells(3)):
+                y = cells(middle)
+                parts.append(box(
+                    f'lamp_{i}_{j}', Rect(j, y - cells(0.15), j + cells(1.2), y + cells(0.15)),
+                    WALL_HEIGHT, 0.04, (1, 1, 1), solid=False).replace(
+                        '</material>', '<emissive>1 1 1 1</emissive></material>'))
+        root.append(ET.fromstring('<model name="ceiling"><static>true</static>'
+                                  f'<link name="link">{"".join(parts)}</link></model>'))
     # The lidar would look through between the wheels of a bed, so all furniture gets a plinth.
     parts = [box(f'plinth_{i}', item.area, 0.15, 0.3, (0.55, 0.57, 0.6), -0.1)
              for i, item in enumerate(hospital.items)]
@@ -328,7 +341,7 @@ def world(hospital, template, rate):
     return sdf
 
 
-def write_hospital(seed, template, directory, rate=1.0):
+def write_hospital(seed, template, directory, rate=1.0, ceiling=False):
     """
     Write the files of a hospital and return it with the path of its world.
 
@@ -338,7 +351,7 @@ def write_hospital(seed, template, directory, rate=1.0):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f'hospital_{hospital.seed}.sdf'
-    world(hospital, template, rate).write(path, encoding='utf-8', xml_declaration=True)
+    world(hospital, template, rate, ceiling).write(path, encoding='utf-8', xml_declaration=True)
     rows, columns = hospital.solid.shape
     pixels = np.where(hospital.solid[::-1], 0, 254).astype(np.uint8)
     path.with_suffix('.pgm').write_bytes(b'P5\n%d %d\n255\n' % (columns, rows) + pixels.tobytes())

@@ -1,0 +1,51 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Global Options:
+    Fixed Frame: map
+    Background Color: 30; 32; 38
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Topic: {Value: /map, Durability Policy: Transient Local}
+    - Class: rviz_default_plugins/Map
+      Name: What the planner avoids
+      Alpha: 0.5
+      Color Scheme: costmap
+      Topic: {Value: /global_costmap/costmap, Durability Policy: Transient Local}
+    - Class: rviz_default_plugins/Path
+      Name: Plan
+      Topic: {Value: /plan}
+      Color: 40; 120; 215
+      Line Style: Billboards
+      Line Width: 0.06
+    - Class: rviz_default_plugins/MarkerArray
+      Name: People it has found
+      Topic: {Value: /people_markers}
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar
+      Topic: {Value: /scan, Reliability Policy: Best Effort}
+      Style: Points
+      Size (Pixels): 3
+      Color Transformer: FlatColor
+      Color: 230; 60; 60
+    - Class: rviz_default_plugins/RobotModel
+      Name: Robot
+      Description Topic: {Value: /robot_description, Durability Policy: Transient Local}
+    - Class: rviz_default_plugins/Image
+      Name: Camera
+      Topic: {Value: /camera}
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetGoal
+      Topic: {Value: /goal_pose}
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 45
+      X: 11
+      Y: 9
+Window Geometry:
+  Width: 1500
+  Height: 900

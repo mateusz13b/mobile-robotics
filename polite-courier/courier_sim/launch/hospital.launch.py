@@ -25,7 +25,9 @@ def start_hospital(context):
     template = Path(get_package_share_directory('courier_sim'), 'worlds', 'empty_floor.sdf')
     hospital, path = write_hospital(
         LaunchConfiguration('seed').perform(context), template, directory.name,
-        rate=float(LaunchConfiguration('rate').perform(context)))
+        rate=float(LaunchConfiguration('rate').perform(context)),
+        # From above, in the window, a ceiling would hide everything.
+        ceiling=LaunchConfiguration('headless').perform(context) == 'true')
     x, y, heading = map(str, hospital.start)
     return [
         IncludeLaunchDescription(

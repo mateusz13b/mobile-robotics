@@ -119,6 +119,18 @@ class Trial:
         return view.resize((MAP, EYE[1]), Image.Resampling.LANCZOS)
 
 
+def palette(frames, count=160):
+    """Return one palette for all frames, in which the small signs on the map keep their colours."""
+    some = [f.resize((320, 160)) for f in frames[::max(1, len(frames) // 12)]]
+    signs = ROBOT_COLOUR, PLAN, PERSON_COLOUR, SPACE, BAD
+    sheet = Image.new('RGB', (320, 160 * len(some) + 40 * len(signs)))
+    for i, frame in enumerate(some):
+        sheet.paste(frame, (0, 160 * i))
+    for i, colour in enumerate(signs):
+        sheet.paste(colour, (0, 160 * len(some) + 40 * i, 320, 160 * len(some) + 40 * (i + 1)))
+    return sheet.quantize(count, dither=Image.Dither.NONE)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--seed', type=int, required=True)
@@ -156,7 +168,8 @@ def main():
             video.write(np.asarray(frame)[:, :, ::-1])
         video.release()
     else:
-        frames = [f.quantize(128, dither=Image.Dither.NONE) for f in frames]
+        colours = palette(frames)
+        frames = [f.quantize(palette=colours, dither=Image.Dither.NONE) for f in frames]
         frames[0].save(arguments.out, save_all=True, append_images=frames[1:],
                        duration=1000 // arguments.fps, loop=0, optimize=True)
     print(f'{arguments.out}: {len(frames)} frames, {arguments.out.stat().st_size / 1e6:.1f} MB')

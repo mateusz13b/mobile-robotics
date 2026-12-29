@@ -61,3 +61,9 @@ def test_files(tmp_path):
     assert len(world.findall('include')) == len(hospital.items)
     size = path.with_suffix('.pgm').read_bytes().split(b'\n', 2)[1].split()
     assert [int(v) * CELL for v in size] == pytest.approx(hospital.size)
+
+
+def test_ceiling_is_only_for_the_eye(tmp_path):
+    _, path = write_hospital(3, TEMPLATE, tmp_path, ceiling=True)
+    ceiling = next(m for m in ET.parse(path).iter('model') if m.get('name') == 'ceiling')
+    assert not list(ceiling.iter('collision'))
