@@ -11,7 +11,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
-from cleaner_interfaces.msg import RobotStatus
+from cleaner_interfaces.msg import RobotStatus, Inventory
 from cleaner_app.robot.kinematics import Pose2D, Twist2D, simulate_step, wrap_angle
 from cleaner_app.world.grid import GridMap
 from cleaner_app.ros.common import latched_qos, parameter, quaternion, twist_message, yaw_of
@@ -30,6 +30,7 @@ class RobotNode(Node):
         self.separation = parameter(self,'wheel_separation',.4)
         self.capacity = parameter(self,'container_capacity',4)
         self.mode = parameter(self,'initial_mode','auto')
+        self.inventory_revision=-1; self.load=0
         self.grid = None
         self.command = Twist2D()
         self.command_time = -math.inf
@@ -48,6 +49,7 @@ class RobotNode(Node):
         self.create_subscription(OccupancyGrid,'/map',self.on_map,latched_qos())
         self.create_subscription(Twist,'/cmd_vel',self.on_command,10)
         self.create_subscription(String,'/control/mode',self.on_mode,latched_qos())
+        self.create_subscription(Inventory,'/world/inventory',self.on_inventory,latched_qos())
         self.create_timer(1/parameter(self,'control_rate',20.0),self.tick)
 
     def on_map(self,msg):
@@ -68,6 +70,11 @@ class RobotNode(Node):
         self.mode = msg.data
         self.command = Twist2D()
         self.command_time = -math.inf
+
+    def on_inventory(self,msg):
+        if msg.revision>=self.inventory_revision:
+            self.inventory_revision=msg.revision
+            self.load=msg.load; self.capacity=msg.capacity
 
     def on_command(self,msg):
         if not math.isfinite(msg.linear.x) or not math.isfinite(msg.angular.z):
@@ -111,10 +118,10 @@ class RobotNode(Node):
         self.joint_pub.publish(joints)
         status = RobotStatus()
         status.header.stamp=stamp; status.header.frame_id='map'
-        status.mode=self.mode; status.load=0; status.capacity=self.capacity
+        status.mode=self.mode; status.load=self.load; status.capacity=self.capacity
         blocked = abs(command.linear)>.01 and abs(actual.linear)<.001
         status.state = 'waiting_for_map' if self.grid is None else 'blocked' if blocked else 'moving' if abs(actual.linear)+abs(actual.angular)>.001 else 'idle'
-        status.message = 'Collection mission is not enabled in stage 3'
+        status.message = f'Container {self.load}/{self.capacity}'
         self.status_pub.publish(status)
 
 

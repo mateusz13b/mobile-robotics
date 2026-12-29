@@ -8,6 +8,11 @@ import cv2
 import numpy as np
 
 
+def planning_clearance(radius,resolution):
+    """Shared search clearance, including tracking and arbitrary-cell offsets."""
+    return radius+min(.02,2*resolution)+math.sqrt(2)*resolution/2
+
+
 @dataclass
 class GridMap:
     occupied: np.ndarray

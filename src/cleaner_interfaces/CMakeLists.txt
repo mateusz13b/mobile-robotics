@@ -9,7 +9,11 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/Waste.msg"
   "msg/WasteArray.msg"
   "msg/RobotStatus.msg"
+  "msg/Inventory.msg"
+  "msg/MissionStatus.msg"
   "srv/SetMode.srv"
+  "srv/CollectWaste.srv"
+  "srv/Unload.srv"
   "action/NavigateToPose.action"
   DEPENDENCIES geometry_msgs std_msgs action_msgs
 )

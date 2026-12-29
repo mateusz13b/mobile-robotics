@@ -28,3 +28,15 @@ def twist_message(command=Twist2D()):
     result.linear.x = float(command.linear)
     result.angular.z = float(command.angular)
     return result
+
+
+def inventory_message(snapshot,stamp):
+    from cleaner_interfaces.msg import Inventory
+    result=Inventory()
+    result.header.stamp=stamp; result.header.frame_id='map'
+    for field in ('revision','load','capacity','collected_total','unloaded_total',
+                  'remaining','unload_count'):
+        setattr(result,field,int(getattr(snapshot,field)))
+    result.carried_ids=list(snapshot.carried_ids)
+    result.unload_history=list(snapshot.unload_history)
+    return result

@@ -27,3 +27,11 @@
     planner_timeout: 3.0
     max_plan_expansions: 400000
     progress_timeout: 8.0
+    pickup_distance: 0.35
+    station_radius: 0.15
+    stopped_duration: 0.2
+    inventory_odom_timeout: 0.5
+    mission_retry_limit: 2
+    mission_service_timeout: 3.0
+    mission_navigation_timeout: 120.0
+    mission_selection_timeout: 6.0

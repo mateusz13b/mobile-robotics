@@ -2,7 +2,7 @@
 
 A Python ROS 2 project for a mobile robot that navigates a generated indoor environment. It combines a URDF vacuum robot, a kinematic simulator, a map generator and goal-directed navigation, with a clear boundary between robotics algorithms and ROS communication.
 
-**Current scope: stages 1–3.** This delivery establishes the project structure, simulated world and navigation to a selected pose. Autonomous selection and collection of rubbish, container handling and return-to-station missions are the next stage; they are not advertised as complete.
+**Stages 1–3 are verified; stage 4 is under implementation and review.** The current mission work adds autonomous rubbish collection, container accounting and return-to-station unloading. See the [mission guide](docs/mission.md) for its explicit start/pause/resume/stop contract; full-mission acceptance has not yet been claimed.
 
 ## What is included
 
@@ -131,7 +131,7 @@ Local acceptance: **4 packages built, 51 domain tests and 1 headless ROS test pa
 3. **Goal navigation:** plan a path, follow it, arbitrate manual/autonomous commands and handle completion, cancellation and failure.
 4. **Autonomous cleaning:** choose rubbish targets, validate collection, track the container and return to the station for unloading.
 
-Stage 4 will be implemented and reviewed separately. Navigation by itself is not a complete cleaning mission.
+Stage 4 is being implemented and reviewed separately. The normal demo leaves the mission idle; `cleaning.launch.py` or `autostart_mission:=true` opts into autonomous cleaning. See the [mission guide](docs/mission.md).
 
 ## Provenance and licensing
 

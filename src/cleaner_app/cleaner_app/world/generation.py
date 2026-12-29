@@ -7,7 +7,7 @@ import math
 import cv2
 import numpy as np
 
-from cleaner_app.world.grid import GridMap
+from cleaner_app.world.grid import GridMap, planning_clearance
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,7 @@ def generate_world(base, seed=42, num_cabinets=4, num_tables=4, waste_count=10,
         raise ValueError('Invalid placement limits or footprint')
     if not anchors:
         raise ValueError('At least one protected/reachable anchor is required')
-    clearance = robot_radius+safety_margin
+    clearance = planning_clearance(robot_radius+safety_margin,base.resolution)
     if not _connected(base.free_mask(clearance),anchors,base):
         raise ValueError('Base map is not connected for the configured robot footprint')
     rng = np.random.default_rng(None if seed < 0 else seed)

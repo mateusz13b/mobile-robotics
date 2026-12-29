@@ -19,5 +19,6 @@ setup(
         'navigation_node = cleaner_app.ros.navigation_node:main',
         'command_mux = cleaner_app.ros.command_mux:main',
         'teleop = cleaner_app.ros.teleop:main',
+        'mission_node = cleaner_app.ros.mission_node:main',
     ]},
 )

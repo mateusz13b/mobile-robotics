@@ -18,16 +18,18 @@ def generate_launch_description():
     arguments = [
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('seed', default_value='42'),
+        DeclareLaunchArgument('autostart_mission', default_value='false'),
         DeclareLaunchArgument('config', default_value=os.path.join(share, 'config', 'demo.yaml')),
         DeclareLaunchArgument('map', default_value=os.path.join(share, 'maps', 'house.png')),
     ]
     params = [LaunchConfiguration('config'), {
         'map_path': LaunchConfiguration('map'),
         'seed': ParameterValue(LaunchConfiguration('seed'), value_type=int),
+        'autostart_mission': ParameterValue(LaunchConfiguration('autostart_mission'), value_type=bool),
     }]
     nodes = [Node(package='cleaner_app', executable=executable, name=executable,
                   parameters=params, output='screen')
-             for executable in ['world_node', 'robot_node', 'navigation_node', 'command_mux']]
+             for executable in ['world_node', 'robot_node', 'navigation_node', 'command_mux', 'mission_node']]
     nodes.append(Node(package='robot_state_publisher', executable='robot_state_publisher',
                       parameters=[{'robot_description': urdf}], output='screen'))
     nodes.append(Node(package='rviz2', executable='rviz2',

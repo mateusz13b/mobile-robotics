@@ -67,6 +67,16 @@ Visualization Manager:
     Pose Style: None
     Alpha: 1
     Buffer Length: 1
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Cleaning mission status
+    Enabled: true
+    Value: true
+    Topic:
+      Value: /mission/markers
+      Depth: 1
+      Durability Policy: Transient Local
+      Reliability Policy: Reliable
+      History Policy: Keep Last
   Tools:
   - Class: rviz_default_plugins/Interact
   - Class: rviz_default_plugins/MoveCamera

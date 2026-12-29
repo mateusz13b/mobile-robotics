@@ -1,0 +1,10 @@
+std_msgs/Header header
+string state
+string message
+int32 target_waste_id
+uint32 collected_total
+uint32 remaining
+uint32 load
+uint32 capacity
+uint32 skipped
+bool running

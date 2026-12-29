@@ -1,0 +1,8 @@
+# An old successful unload retry must never unload a later batch.
+string operation_id
+---
+bool success
+bool already_applied
+string code
+string message
+Inventory inventory

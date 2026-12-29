@@ -161,7 +161,19 @@ def test_actual_house_route_to_far_goal_finishes_without_stalling():
     image=Path(__file__).resolve().parents[1]/'src'/'cleaner_bringup'/'maps'/'house.png'
     base=GridMap.from_png(image,resolution=.01)
     world=generate_world(base,seed=42,anchors=((2.5,4.5),),waste_count=10)
-    start,goal=(2.5,4.5),(5.0,5.0)
+    from cleaner_app.world.grid import planning_clearance
+    start=(2.5,4.5)
+    # The generator deliberately changes placements when clearance rules change.
+    # Select a nearby valid far goal rather than requiring an occupied coordinate.
+    safe=world.grid.free_mask(planning_clearance(.30,.01))
+    candidates=np.argwhere(safe)
+    xs=(candidates[:,1]+.5)*.01
+    ys=(candidates[:,0]+.5)*.01
+    distances=(xs-5.)**2+(ys-5.)**2
+    index=int(np.argmin(distances))
+    assert distances[index]<=1.0
+    goal=world.grid.cell_to_world(*candidates[index])
+    assert math.dist(start,goal)>2.0
     route=plan_path(world.grid,start,goal,radius=.30)
     follower=PathFollower(max_linear=.6,max_angular=1.5,tolerance=.08)
     follower.set_path(route.path)

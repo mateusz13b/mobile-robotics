@@ -1,0 +1,9 @@
+# Reuse operation_id when retrying the same semantic operation.
+string operation_id
+int32 waste_id
+---
+bool success
+bool already_applied
+string code
+string message
+Inventory inventory

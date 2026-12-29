@@ -91,6 +91,24 @@ The generator takes a seed and geometric constraints. It checks full obstacle fo
 
 A bounded number of attempts prevents an impossible placement request from hanging. A clear result reports whether the requested world can be produced; generation must not silently claim connectivity that was not checked.
 
-## Next stage: autonomous collection
+## Cleaning mission (stage 4 under review)
 
 Stage 4 adds mission state above goal navigation: choose a reachable rubbish target, navigate, validate pickup, update container contents, return to a reachable unloading pose, unload and resume. World state is authoritative for rubbish removal and container accounting. These mission transitions are not implemented as hidden side effects of the route planner.
+
+```mermaid
+flowchart LR
+    Commands[Explicit start / pause / resume / stop] --> Mission[Mission node]
+    Mission -->|NavigateToPose action| Navigation[Navigation node]
+    Mission -->|CollectWaste / Unload operations| World[Authoritative world]
+    World -->|/world/inventory| Mission
+    Control[Command mux] -->|Control mode| Mission
+    Mission -->|/mission/status| Observers[RViz / monitoring / tests]
+```
+
+The mission owns target selection and orchestration. The world owns rubbish identities, container contents and unloading history. `cleaner_interfaces/msg/Inventory` exposes `revision`, `load`, `capacity`, `collected_total`, `unloaded_total`, `remaining`, `unload_count`, `carried_ids` and `unload_history`.
+
+Collection and unloading services use an `operation_id` for retry identity and return the resulting inventory. Retrying an applied operation must not collect the same item twice or unload a later batch. The full-mission review checks these world transactions independently from route planning.
+
+`cleaner_interfaces/msg/MissionStatus` reports mission state, message, target rubbish ID, collection counts, load/capacity, skipped count and whether the mission is running. A completed navigation action is one input to the mission; it is not itself a successful pickup or unload.
+
+The normal demo starts the mission idle. `cleaning.launch.py` opts into autostart, and manual/STOP interruption requires an explicit mission resume. See [mission commands](mission.md).

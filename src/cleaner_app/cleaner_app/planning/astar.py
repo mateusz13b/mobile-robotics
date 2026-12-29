@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import heapq
 import math
 import time
+from cleaner_app.world.grid import planning_clearance
 
 
 class PlanningError(ValueError):
@@ -27,8 +28,7 @@ def plan_path(grid, start, goal, radius=0.30, max_expansions=400000, timeout=3.0
     # is_free() covers the displacement of an arbitrary point from a cell
     # centre. Inflate the search lattice by that maximum displacement too,
     # ensuring an entire straight/diagonal transition is safe, not just its ends.
-    tracking_reserve=min(.02,2*grid.resolution)
-    free = grid.free_mask(radius + tracking_reserve + math.sqrt(2)*grid.resolution/2)
+    free = grid.free_mask(planning_clearance(radius,grid.resolution))
     if not grid.is_free(*start, radius) or not free[first]:
         raise PlanningError('Start is occupied or lacks footprint clearance')
     if not grid.is_free(*goal, radius) or not free[last]:
@@ -96,7 +96,11 @@ def plan_path(grid, start, goal, radius=0.30, max_expansions=400000, timeout=3.0
                         index=len(reduced)-1
                         break
                     checks+=1
-                    if grid.segment_is_free(reduced[index],reduced[candidate],radius):
+                    # Preserve the tracking reserve in every LOS shortcut too.
+                    # Checking only the nominal footprint here would let a
+                    # shortcut hug a wall, undoing the safer A* lattice margin.
+                    if grid.segment_is_free(reduced[index],reduced[candidate],
+                                            radius+min(.02,2*grid.resolution)):
                         break
                     candidate-=1
                 if index==len(reduced)-1:
