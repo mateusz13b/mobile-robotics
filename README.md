@@ -3,8 +3,20 @@
 A four-legged robot that learns to walk over rubble and stairs, and then plans its way knowing
 what its own legs can do: climb over, or go around.
 
-**Status: it walks on rough ground, and the walking policy is frozen.** Learned in about an hour on
-one laptop GPU: first a level floor, then rough ground that gets harder as the robot gets better.
+![Three planners on one course](docs/planners.gif)
+
+*One course, one walking policy, three planners. The shortest way gets stuck at a wall, the
+hand-made rules make a long detour, the learned cost knows that the robot can cross the slippery
+ridge. Four times as fast as life.*
+
+**Status: everything is trained, tuned and frozen; the exam on 100 closed courses is next.**
+
+## Learning to walk
+
+![Policies of different age](docs/learning.gif)
+
+About an hour on one laptop GPU: first a level floor, then rough ground that gets harder as the
+robot gets better.
 
 | Check, new grounds | Result |
 | --- | --- |
@@ -80,6 +92,10 @@ courses 5000-5099 are still closed.
 | Each with its best settings | -2 % (95 %: -4 to 0) | -12 % (-16 to -9) |
 | Both at 0.6 m/s, so that only the way differs | -7 % (-10 to -5) | -9 % (-12 to -7) |
 
+![RRT* at work](docs/tree.gif)
+
+- RRT* uses chance: ten seeds change the cost of a way by 1.2 % (standard deviation, learned cost,
+  10 courses).
 - The learned cost knows what the robot can climb, so its ways are shorter.
 - At first the hand-made rules knew nothing of friction and reached 46 of 50. With a price for
   slippery ground they reach all 50, so they are a strong rival and not a straw man.
@@ -88,6 +104,20 @@ courses 5000-5099 are still closed.
 
 Separate pictures of torque, speed and acceleration for each of the 12 motors, of the force under
 each foot, of torque against speed, of power and of the effective torque, which stands for heating.
+![The robot and one leg](docs/motors.gif)
+
+The course of the first film, walked with the learned cost; the ridge comes after 19 seconds:
+
+| Torque | Speed |
+| --- | --- |
+| ![Torque](docs/torques.png) | ![Speed](docs/velocities.png) |
+
+| Acceleration | Force under the feet |
+| --- | --- |
+| ![Acceleration](docs/accelerations.png) | ![Force](docs/foot_forces.png) |
+
+![Torque against speed](docs/motor_range.png)
+
 The energy is mechanical work only; losses in the windings are not known from the URDF.
 
 ## Try it
@@ -105,7 +135,22 @@ Training needs an NVIDIA card (developed on 8 GB, in WSL 2):
 ```bash
 pip install -e .[train]
 python -m sure_footed.train logs/flat --iterations 500
+python -m sure_footed.train logs/rough --rough --start logs/flat/model_499.pt --iterations 1500
+python -m sure_footed.collect models/walk.pt results/cost/0.npz
+python -m sure_footed.train_cost models/cost.pt --train results/cost/0.npz --test other.npz
 ```
+
+The trained networks are in `models`, so walking and planning need no GPU:
+
+```bash
+python -m sure_footed.trial results/check --first 4000 --count 50
+python -m sure_footed.report results/course --course 4034
+```
+
+## Limits
+
+- The heights and the friction of the ground come from the simulator, not from a camera.
+- Everything happens in simulation; no real robot was used.
 
 ## Credits
 

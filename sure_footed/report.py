@@ -2,6 +2,7 @@
 
     python -m sure_footed.report results/stand
     python -m sure_footed.report results/walk --policy models/walk.pt --speed 0.8
+    python -m sure_footed.report results/course --course 4034
 """
 
 import argparse
@@ -20,14 +21,18 @@ def main():
     parser.add_argument('--seconds', type=float, default=4)
     parser.add_argument('--policy')
     parser.add_argument('--speed', type=float, default=0.6)
+    parser.add_argument('--course', type=int, help='walk a course with the learned cost')
     options = parser.parse_args()
     options.folder.mkdir(parents=True, exist_ok=True)
-    ground = flat(30)
-    controller = stand
-    if options.policy:
-        from .policy import Policy
-        controller = Policy(options.policy, ground, (options.speed, 0, 0))
-    record = walk(controller, options.seconds, ground)
+    if options.course is not None:
+        from .trial import attempt
+        _, record, _ = attempt(options.course, 'learned')
+    else:
+        ground, controller = flat(30), stand
+        if options.policy:
+            from .policy import Policy
+            controller = Policy(options.policy, ground, (options.speed, 0, 0))
+        record = walk(controller, options.seconds, ground)
     record.save(options.folder / 'record.npz')
     save_all(record, options.folder)
     summary = json.dumps(record.summary(), indent=2)

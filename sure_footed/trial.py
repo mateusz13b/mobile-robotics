@@ -35,7 +35,7 @@ SETTINGS = {
 EXAM = range(5000, 5100)
 
 
-def make_plan(name, one, seed=0, settings=None):
+def make_costs(name, one, settings=None):
     settings = SETTINGS[name] if settings is None else settings
     kind = name.split(' at ')[0]
     if kind == 'learned':
@@ -43,10 +43,8 @@ def make_plan(name, one, seed=0, settings=None):
 
         from .cost import load
         torch.set_num_threads(1)
-        costs = learned(one, load(MODELS / 'cost.pt'), **settings)
-    else:
-        costs = {'shortest': shortest, 'by_hand': by_hand}[kind](one, **settings)
-    return plan(costs, one.start, one.goal, seed)
+        return learned(one, load(MODELS / 'cost.pt'), **settings)
+    return {'shortest': shortest, 'by_hand': by_hand}[kind](one, **settings)
 
 
 def attempt(seed, name, settings=None, on_look=None, model=None):
@@ -56,7 +54,7 @@ def attempt(seed, name, settings=None, on_look=None, model=None):
     from .policy import Policy
     torch.set_num_threads(1)
     one = course(seed)
-    way = make_plan(name, one, seed, settings)
+    way = plan(make_costs(name, one, settings), one.start, one.goal, seed)
     policy = Policy(MODELS / 'walk.pt', one.ground)
     follower = Follower(way.points, way.speeds)
     state = {'end': None, 'far': 0.0, 'since': 0.0}

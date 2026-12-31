@@ -69,7 +69,7 @@ def save(pictures, path, seconds=1 / FRAMES):
                    duration=round(1000 * seconds), loop=0, optimize=True)
 
 
-def motors(seed, path, planner='learned', longest=14):
+def motors(seed, path, planner='learned', longest=9):
     """The robot above; torque, speed and acceleration of one leg below, moving in time."""
     result, record, _, camera = filmed(seed, planner, 860, 400)
     step = float(np.mean(np.diff(record.time)))
@@ -211,7 +211,7 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('what', choices=('motors', 'planners', 'tree', 'learning'))
     parser.add_argument('path')
-    parser.add_argument('--seed', type=int, default=4013)
+    parser.add_argument('--seed', type=int, default=4034)
     parser.add_argument('--policies', nargs=3)
     options = parser.parse_args()
     if options.what == 'learning':
