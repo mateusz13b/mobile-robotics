@@ -28,7 +28,9 @@ goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy 
 | Training environment for thousands of robots on the GPU | done |
 | Walking policy on a level floor | done |
 | Walking policy on rough ground | done |
-| Cost network, RRT*, exam on 100 unseen courses | written, not measured |
+| Cost network | done |
+| RRT*, smoothing, three planners | written, being tuned |
+| Exam on 100 unseen courses | planned |
 
 ## The robot and its limits
 
@@ -47,6 +49,19 @@ compares mass, joints and limits. The motors keep the limits of the real robot:
 - Rotor inertia and joint friction are not in the URDF; they come from the Go2 of
   [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_go2).
 - The robot does not collide with itself.
+
+## What the ground costs
+
+The trained robot walked 606 000 stretches of half a metre over 72 training courses. From the
+heights, the friction and the speed a small network learned what a stretch costs. On 90 500
+stretches of 24 other courses it was compared with the best formula of step height, slope and speed,
+fitted to the same walks:
+
+| Prediction | Network | Formula |
+| --- | --- | --- |
+| Energy, share explained | 0.83 | 0.49 |
+| Time, share explained | 0.94 | 0.92 |
+| Risk: a failed stretch is ranked above a passed one | 98.0 % | 95.9 % |
 
 ## What is measured
 

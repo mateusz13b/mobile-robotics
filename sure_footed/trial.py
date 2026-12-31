@@ -19,6 +19,7 @@ MODELS = Path(__file__).parent.parent / 'models'
 PLANNERS = ('shortest', 'by_hand', 'learned')
 NEAR = 0.5  # m from the goal
 TIME = 60.0  # s
+STUCK = 10.0  # s without getting 0.3 m further along the path
 
 # Chosen on the courses 4000-4049 and then left alone.
 SETTINGS = {'shortest': {}, 'by_hand': {}, 'learned': {}}
@@ -47,7 +48,7 @@ def attempt(seed, name, settings=None, on_look=None, model=None):
     way = make_plan(name, one, seed, settings)
     policy = Policy(MODELS / 'walk.pt', one.ground)
     follower = Follower(way.points, way.speeds)
-    state = {'end': 'time'}
+    state = {'end': None, 'far': 0.0, 'since': 0.0}
 
     def look(model, data):
         policy.command = follower.command(data.qpos[:2], heading_of(data))
@@ -57,13 +58,17 @@ def attempt(seed, name, settings=None, on_look=None, model=None):
             state['end'] = 'fallen'
         elif np.linalg.norm(data.qpos[:2] - one.goal) < NEAR:
             state['end'] = 'arrived'
-        return state['end'] != 'time'
+        elif follower.done > state['far'] + 0.3:
+            state['far'], state['since'] = follower.done, data.time
+        elif data.time - state['since'] > STUCK:
+            state['end'] = 'stuck'
+        return state['end'] is not None
 
     first = way.points[1] - way.points[0]
     record = walk(policy, TIME, one.ground, model=model,
                   start=(*one.start, np.arctan2(first[1], first[0])), on_decision=look)
     length = float(np.linalg.norm(np.diff(way.points, axis=0), axis=1).sum())
-    return {'seed': seed, 'planner': name, 'end': state['end'], 'planned_m': length,
+    return {'seed': seed, 'planner': name, 'end': state['end'] or 'stuck', 'planned_m': length,
             'last_place': record.base[-1, :2].tolist(), **record.summary()}, record, way
 
 
@@ -90,7 +95,7 @@ def compare(results):
     for name, walks in of.items():
         walks = list(walks.values())
         table[name] = {
-            **{end: sum(w['end'] == end for w in walks) for end in ('arrived', 'fallen', 'time')},
+            **{end: sum(w['end'] == end for w in walks) for end in ('arrived', 'fallen', 'stuck')},
             'greatest_load': max(w['greatest_load'] for w in walks),
             'share_above_90_load': float(np.mean([w['share_above_90_load'] for w in walks])),
             'share_above_speed_limit': float(np.mean([w['share_above_speed_limit']
