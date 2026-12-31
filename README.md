@@ -3,9 +3,14 @@
 A four-legged robot that learns to walk over rubble and stairs, and then plans its way knowing
 what its own legs can do: climb over, or go around.
 
-**Status: it walks on a level floor.** After 11.5 minutes of training on one laptop GPU it made 100
-of 100 walks with random commands without a fall; its speed was off by 0.03 m/s on average. Rough
-ground is next.
+**Status: it walks on rough ground, and the walking policy is frozen.** Learned in about an hour on
+one laptop GPU: first a level floor, then rough ground that gets harder as the robot gets better.
+
+| Check, new grounds | Result |
+| --- | --- |
+| Three metres over medium slopes, stairs and rubble | 100 of 100 |
+| Ten seconds of random commands on a level floor | 399 of 400, the one fall while walking backwards |
+| Speed on the level floor | off by 0.05 m/s on average |
 
 ## How it will work
 
@@ -22,7 +27,7 @@ goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy 
 | Record of a walk, its numbers and pictures | done |
 | Training environment for thousands of robots on the GPU | done |
 | Walking policy on a level floor | done |
-| Walking policy on rough ground | in training |
+| Walking policy on rough ground | done |
 | Cost network, RRT*, exam on 100 unseen courses | written, not measured |
 
 ## The robot and its limits

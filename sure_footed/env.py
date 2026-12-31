@@ -115,6 +115,9 @@ class WalkEnv(VecEnv):
         self.kind = torch.arange(robots, device=device) % self.middles.shape[1]
         self.start = torch.zeros(robots, 2, device=device)
         self.command = torch.zeros(robots, 3, device=device)
+        # On rough ground most robots cross their tile straight on, as they will on a course.
+        self.straight = torch.arange(robots, device=device) % 10 < 7 * rough
+        self.direction = torch.zeros(robots, device=device)
         self.grip = torch.ones(robots, 1, device=device)
         self.action = torch.zeros(robots, 12, device=device)
         self.air_time = torch.zeros(robots, 4, device=device)
@@ -145,11 +148,24 @@ class WalkEnv(VecEnv):
         place = ((points + self.half) / self.ground.cell).round().long()
         return self.friction[place[..., 1].clamp(0, rows - 1), place[..., 0].clamp(0, columns - 1)]
 
+    def _heading(self):
+        w, x, y, z = self.qpos[:, 3:7].unbind(dim=1)
+        return torch.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+    def _keep_direction(self):
+        """The turning speed that brings the robots that go straight back to their direction."""
+        turn = self.direction - self._heading()
+        turn = (2 * torch.atan2(turn.sin(), turn.cos())).clamp(-1, 1)
+        self.command[:, 2] = torch.where(self.straight, turn, self.command[:, 2])
+
     def _new_commands(self, who):
         share = torch.rand(self.num_envs, 3, device=self.device)
         command = self.slowest + share * (self.fastest - self.slowest)
         # One robot in ten learns to stand still.
         command *= torch.rand(self.num_envs, 1, device=self.device) > 0.1
+        ahead = torch.zeros_like(command)
+        ahead[:, 0] = 0.3 + 0.9 * share[:, 0]
+        command = torch.where(self.straight[:, None], ahead, command)
         self.command = torch.where(who[:, None], command, self.command)
 
     def _reset(self, who):
@@ -158,7 +174,7 @@ class WalkEnv(VecEnv):
             gone = (self.qpos[:, :2] - self.start).norm(dim=1)
             wanted = self.command[:, :2].norm(dim=1) * self.episode_length_buf * self.dt
             up = who & (gone > TILE / 2)
-            down = who & ~up & (gone < 0.5 * wanted)
+            down = who & ~up & self.straight & (gone < 0.5 * wanted)
             self.level += up.long() - down.long()
             hardest = self.middles.shape[0]
             # Whoever has mastered the hardest ground goes to a random one.
@@ -169,6 +185,7 @@ class WalkEnv(VecEnv):
         self.start = torch.where(who[:, None], middle + 0.3 * self._uniform(self.num_envs, 2),
                                  self.start)
         heading = math.pi * self._uniform(self.num_envs) / 2
+        self.direction = torch.where(who, 2 * heading, self.direction)
         qpos = torch.zeros_like(self.qpos)
         qpos[:, :2] = self.start
         qpos[:, 2] = self._height(self.start) + STANDING_HEIGHT + 0.03
@@ -191,8 +208,7 @@ class WalkEnv(VecEnv):
         turning = self.qvel[:, 3:6]
         gravity = to_body(quaternion, self._tensor([[0, 0, -1]]).expand(self.num_envs, 3))
         position, velocity = self.qpos[:, 7:] - self.standing, self.qvel[:, 6:]
-        w, x, y, z = quaternion.unbind(dim=1)
-        heading = torch.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))[:, None]
+        heading = self._heading()[:, None]
         px, py = self.scan_points.T
         around = torch.stack((heading.cos() * px - heading.sin() * py,
                               heading.sin() * px + heading.cos() * py), dim=-1)
@@ -278,7 +294,8 @@ class WalkEnv(VecEnv):
         self.action = actions
 
         outside = (self.qpos[:, :2].abs() > self.half - 1).any(dim=1)
-        late = (self.episode_length_buf >= self.max_episode_length) | outside
+        crossed = self.straight & ((self.qpos[:, :2] - self.start).norm(dim=1) > TILE / 2 + 0.2)
+        late = (self.episode_length_buf >= self.max_episode_length) | outside | crossed
         done = fallen | late
         extras = {'time_outs': late & ~fallen}
         if done.any():
@@ -292,7 +309,8 @@ class WalkEnv(VecEnv):
 
         # Every 5 s, at a moment of its own, a robot gets a new command and now and then a push.
         clock = self.episode_length_buf + 37 * torch.arange(self.num_envs, device=self.device)
-        self._new_commands(clock % 250 == 0)
+        self._new_commands((clock % 250 == 0) & ~self.straight)
+        self._keep_direction()
         pushed = clock % 400 == 0
         self.qvel[:, :2] += 0.7 * self._uniform(self.num_envs, 2) * pushed[:, None]
         return self.get_observations(), reward, done.long(), extras
