@@ -76,26 +76,29 @@ def shortest(course, speed=0.8):
     return CostMap(np.ones(shape), np.full(shape, speed))
 
 
-def by_hand(course, speed=0.8, step_weight=20.0, slope_weight=3.0):
-    """Length, and a price for high steps and steep slopes."""
+def by_hand(course, speed=0.8, step_weight=20.0, slope_weight=3.0, slip_weight=10.0):
+    """Length, and a price for high steps, steep slopes and slippery ground."""
     x, y, heading = _poses()
-    step, slope = hand_features(look(course.ground, x, y, heading)[0])
-    return CostMap(1 + step_weight * step + slope_weight * slope, np.full(x.shape, speed))
+    heights, friction = look(course.ground, x, y, heading)
+    step, slope = hand_features(heights)
+    slip = (0.5 - friction.min(axis=-1)).clip(min=0)
+    return CostMap(1 + step_weight * step + slope_weight * slope + slip_weight * slip,
+                   np.full(x.shape, speed))
 
 
-def learned(course, network, energy_weight=0.02, risk_weight=30.0):
+def learned(course, network, energy_weight=0.02, risk_weight=30.0, speeds=SPEEDS):
     """Seconds + energy_weight * joules + risk_weight * -log(chance to pass), per metre."""
     x, y, heading = _poses()
     heights, friction = look(course.ground, x, y, heading)
     totals = []
-    for speed in SPEEDS:
+    for speed in speeds:
         seen = features(heights, friction, np.full(x.shape, speed, dtype=np.float32))
         seconds, joules, risk = network.predict(seen.reshape(-1, seen.shape[-1]))
         totals.append((seconds + energy_weight * joules
                        - risk_weight * np.log1p(-risk.clip(0, 0.999))).reshape(x.shape) / STRETCH)
     totals = np.array(totals)
     best = totals.argmin(axis=0)
-    return CostMap(np.take_along_axis(totals, best[None], axis=0)[0], np.array(SPEEDS)[best])
+    return CostMap(np.take_along_axis(totals, best[None], axis=0)[0], np.array(speeds)[best])
 
 
 @dataclass

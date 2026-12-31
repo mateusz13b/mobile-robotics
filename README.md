@@ -29,8 +29,8 @@ goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy 
 | Walking policy on a level floor | done |
 | Walking policy on rough ground | done |
 | Cost network | done |
-| RRT*, smoothing, three planners | written, being tuned |
-| Exam on 100 unseen courses | planned |
+| RRT*, smoothing, three planners | done, settings frozen |
+| Exam on 100 unseen courses | next |
 
 ## The robot and its limits
 
@@ -62,6 +62,27 @@ fitted to the same walks:
 | Energy, share explained | 0.83 | 0.49 |
 | Time, share explained | 0.94 | 0.92 |
 | Risk: a failed stretch is ranked above a passed one | 98.0 % | 95.9 % |
+
+## The planners on the 50 check courses
+
+All use the same RRT*, smoothing and walking policy; only the cost of a metre differs. Every
+setting was chosen here by one rule: the most arrivals, among equals the least energy. The exam
+courses 5000-5099 are still closed.
+
+| Planner | Arrived |
+| --- | --- |
+| Shortest way | 13 of 50 |
+| Hand-made rules: length, steps, slopes, slippery places | 50 of 50 |
+| Learned cost | 50 of 50 |
+
+| Learned cost against hand-made rules | Energy | Time |
+| --- | --- | --- |
+| Each with its best settings | -2 % (95 %: -4 to 0) | -12 % (-16 to -9) |
+| Both at 0.6 m/s, so that only the way differs | -7 % (-10 to -5) | -9 % (-12 to -7) |
+
+- The learned cost knows what the robot can climb, so its ways are shorter.
+- At first the hand-made rules knew nothing of friction and reached 46 of 50. With a price for
+  slippery ground they reach all 50, so they are a strong rival and not a straw man.
 
 ## What is measured
 

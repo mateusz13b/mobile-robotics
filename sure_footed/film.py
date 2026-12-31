@@ -2,6 +2,8 @@
 
     python -m sure_footed.film motors results/motors.gif --seed 7
     python -m sure_footed.film planners results/planners.gif --seed 7
+    python -m sure_footed.film tree results/tree.gif --seed 7
+    python -m sure_footed.film learning results/learning.gif --policies first.pt later.pt last.pt
 """
 
 import argparse
@@ -16,8 +18,12 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 from .courses import LENGTH, WIDTH, course  # noqa: E402
 from .model import JOINTS, build, limits  # noqa: E402
+from .planner import learned, rrt_star  # noqa: E402
+from .planner import smooth as smooth_way  # noqa: E402
 from .plots import FAINT, GROUND, LIMIT, LINE, smooth  # noqa: E402
-from .trial import attempt  # noqa: E402
+from .terrain import Terrain, patch  # noqa: E402
+from .trial import MODELS, SETTINGS, attempt  # noqa: E402
+from .walk import walk  # noqa: E402
 
 FRAMES = 12.5  # a second
 COLOURS = {'shortest': '#c0392b', 'by_hand': '#d68910', 'learned': '#1e8449'}
@@ -106,16 +112,71 @@ def motors(seed, path, planner='learned', longest=14):
     return result
 
 
+def draw_map(axis, one):
+    """The course from above: the lighter the lower, slippery places in blue."""
+    box = (-LENGTH / 2, LENGTH / 2, -WIDTH / 2, WIDTH / 2)
+    axis.imshow(one.ground.heights, origin='lower', extent=box, cmap='Greys', vmin=0, vmax=0.7)
+    axis.contourf(one.ground.friction < 0.45, levels=[0.5, 1.5], origin='lower', extent=box,
+                  colors=['#5dade2'], alpha=0.35)
+    axis.plot(*one.start, marker='o', color='black', markersize=8)
+    axis.plot(*one.goal, marker='*', color='black', markersize=16)
+    axis.set(xlabel='m', ylabel='m')
+
+
+def tree(seed, path):
+    """RRT* at work: the same chance with more and more points, then the smoothed way."""
+    from .cost import load
+    one = course(seed)
+    costs = learned(one, load(MODELS / 'cost.pt'), **SETTINGS['learned'])
+    pictures = []
+    for samples in (25, 50, 75, 100, 150, 200, 300, 400, 500, 700, 900, 1200, 1500):
+        way, price, (points, parent) = rrt_star(costs, one.start, one.goal, seed, samples)
+        last = samples == 1500
+        for smoothed in (False, True)[:1 + last]:
+            figure, axis = plt.subplots(figsize=(8, 5.9), dpi=100, layout='constrained')
+            draw_map(axis, one)
+            for i in range(1, len(points)):
+                axis.plot(*np.stack((points[parent[i]], points[i])).T, color=LINE,
+                          linewidth=0.5, alpha=0.6)
+            axis.plot(*(smooth_way(costs, way) if smoothed else way).T,
+                      color=COLOURS['learned'], linewidth=3)
+            axis.set_title(f'{samples} points, cost {price:.0f}'
+                           + (', then smoothed' if smoothed else ''))
+            figure.canvas.draw()
+            pictures.append(Image.fromarray(np.asarray(figure.canvas.buffer_rgba())[..., :3]))
+            plt.close(figure)
+    save(pictures + pictures[-1:] * 4, path, 0.5)
+
+
+def learning(paths, path, labels=('after 1 step of learning', 'after 100 steps',
+                                  'after the whole training')):
+    """The same rubble with policies of different age."""
+    from .policy import Policy
+    heights = patch('rubble', 0.5, np.random.default_rng(3), 201)
+    ground = Terrain(heights, np.full_like(heights, 0.8))
+    cameras = []
+    for policy in paths:
+        model = build(ground, looks=True)
+        camera = Camera(model, 320, 260, distance=2.0)
+        walk(Policy(policy, ground, (0.7, 0, 0)), 6, ground, model, on_decision=camera.look)
+        camera.renderer.close()
+        cameras.append(camera)
+    pictures = []
+    for views in zip(*(camera.pictures for camera in cameras)):
+        picture = Image.fromarray(np.concatenate(views, axis=1))
+        draw = ImageDraw.Draw(picture)
+        for i, label in enumerate(labels):
+            draw.text((320 * i + 8, 6), label, fill='white')
+        pictures.append(picture)
+    save(pictures, path)
+
+
 def planners(seed, path):
     """The same course with the three planners side by side, and the three ways on the map."""
     runs = {name: filmed(seed, name, 320, 240) for name in LABELS}
     one = course(seed)
     figure, axis = plt.subplots(figsize=(9.6, 6.2), dpi=100, layout='constrained')
-    box = (-LENGTH / 2, LENGTH / 2, -WIDTH / 2, WIDTH / 2)
-    axis.imshow(one.ground.heights, origin='lower', extent=box, cmap='Greys', vmin=0, vmax=0.7)
-    axis.contourf(one.ground.friction < 0.45, levels=[0.5, 1.5], origin='lower', extent=box,
-                  colors=['#5dade2'], alpha=0.35)
-    axis.plot(*one.goal, marker='*', color='black', markersize=16)
+    draw_map(axis, one)
     dots, trails = {}, {}
     for name, (_, _, way, _) in runs.items():
         axis.plot(*way.points.T, color=COLOURS[name], linestyle=':', linewidth=1.5)
@@ -123,10 +184,9 @@ def planners(seed, path):
                                   label=LABELS[name])
         dots[name], = axis.plot([], [], 'o', color=COLOURS[name], markersize=9)
     axis.legend(loc='upper center', ncols=3, bbox_to_anchor=(0.5, 1.09), frameon=False)
-    axis.set(xlabel='m', ylabel='m')
     count = max(len(run[3].pictures) for run in runs.values())
     pictures = []
-    for i in range(0, count + 12, 2):
+    for i in range(0, count + 24, 4):  # four times as fast as life
         views = []
         for name, (result, record, _, camera) in runs.items():
             last = min(i, len(camera.pictures) - 1)
@@ -149,11 +209,16 @@ def planners(seed, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('what', choices=('motors', 'planners'))
+    parser.add_argument('what', choices=('motors', 'planners', 'tree', 'learning'))
     parser.add_argument('path')
-    parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--seed', type=int, default=4013)
+    parser.add_argument('--policies', nargs=3)
     options = parser.parse_args()
-    print({'motors': motors, 'planners': planners}[options.what](options.seed, options.path))
+    if options.what == 'learning':
+        learning(options.policies, options.path)
+    else:
+        make = {'motors': motors, 'planners': planners, 'tree': tree}[options.what]
+        print(make(options.seed, options.path))
 
 
 if __name__ == '__main__':

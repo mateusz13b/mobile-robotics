@@ -16,25 +16,36 @@ from .planner import by_hand, learned, plan, shortest
 from .walk import has_fallen, walk
 
 MODELS = Path(__file__).parent.parent / 'models'
-PLANNERS = ('shortest', 'by_hand', 'learned')
+PLANNERS = ('shortest', 'by_hand', 'learned', 'by_hand at 0.6', 'learned at 0.6')
+# The last pair walks at one and the same speed, so that only the way differs.
+PAIRS = (('learned', 'shortest'), ('learned', 'by_hand'), ('learned at 0.6', 'by_hand at 0.6'))
 NEAR = 0.5  # m from the goal
 TIME = 60.0  # s
 STUCK = 10.0  # s without getting 0.3 m further along the path
 
-# Chosen on the courses 4000-4049 and then left alone.
-SETTINGS = {'shortest': {}, 'by_hand': {}, 'learned': {}}
+# Chosen on the courses 4000-4049 and then left alone. The rule was the same for all: the most
+# arrivals, and among equals the least energy.
+SETTINGS = {
+    'shortest': {'speed': 1.0},
+    'by_hand': {'speed': 0.5, 'step_weight': 20, 'slope_weight': 3, 'slip_weight': 10},
+    'learned': {'energy_weight': 0.3, 'risk_weight': 1000, 'speeds': (0.5, 0.6, 0.8, 1.0)},
+    'by_hand at 0.6': {'speed': 0.6, 'step_weight': 20, 'slope_weight': 3, 'slip_weight': 10},
+    'learned at 0.6': {'energy_weight': 0.3, 'risk_weight': 300, 'speeds': (0.6,)},
+}
+EXAM = range(5000, 5100)
 
 
 def make_plan(name, one, seed=0, settings=None):
     settings = SETTINGS[name] if settings is None else settings
-    if name == 'learned':
+    kind = name.split(' at ')[0]
+    if kind == 'learned':
         import torch
 
         from .cost import load
         torch.set_num_threads(1)
         costs = learned(one, load(MODELS / 'cost.pt'), **settings)
     else:
-        costs = {'shortest': shortest, 'by_hand': by_hand}[name](one, **settings)
+        costs = {'shortest': shortest, 'by_hand': by_hand}[kind](one, **settings)
     return plan(costs, one.start, one.goal, seed)
 
 
@@ -101,9 +112,9 @@ def compare(results):
             'share_above_speed_limit': float(np.mean([w['share_above_speed_limit']
                                                       for w in walks])),
         }
-    for rival in PLANNERS[:2]:
+    for own, rival in PAIRS:
         seeds = sorted(of[rival])
-        ours, theirs = ([o[s] for s in seeds] for o in (of['learned'], of[rival]))
+        ours, theirs = ([o[s] for s in seeds] for o in (of[own], of[rival]))
         more = [(a['end'] == 'arrived') - (b['end'] == 'arrived') for a, b in zip(ours, theirs)]
         both = [(a, b) for a, b in zip(ours, theirs) if a['end'] == b['end'] == 'arrived']
         entry = {'arrives_more_often': float(np.mean(more)), 'interval': interval(more),
@@ -114,7 +125,7 @@ def compare(results):
                 logs = [np.log(a[what] / b[what]) for a, b in both]
                 entry[what] = {'change': float(np.expm1(np.mean(logs))),
                                'interval': np.expm1(interval(logs)).round(3).tolist()}
-        table[f'learned against {rival}'] = entry
+        table[f'{own} against {rival}'] = entry
     return table
 
 
@@ -125,7 +136,10 @@ def main():
     parser.add_argument('--first', type=int, required=True)
     parser.add_argument('--count', type=int, required=True)
     parser.add_argument('--jobs', type=int, default=10)
+    parser.add_argument('--exam', action='store_true', help='allow the closed courses')
     options = parser.parse_args()
+    if not options.exam and set(EXAM) & set(range(options.first, options.first + options.count)):
+        parser.error('courses 5000-5099 are for the exam, once')
     options.folder.mkdir(parents=True, exist_ok=True)
     jobs = [(seed, name) for seed in range(options.first, options.first + options.count)
             for name in PLANNERS]
