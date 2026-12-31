@@ -14,6 +14,7 @@ from .courses import LENGTH, WIDTH, course
 from .env import WalkEnv
 from .follow import AHEAD
 from .model import STANDING_HEIGHT
+from .policy import network
 from .terrain import CELL, Terrain
 
 ACROSS, DOWN = 4, 6  # courses side by side on one big ground
@@ -34,7 +35,7 @@ def many_courses(first_seed):
 class Collector:
     def __init__(self, policy, ground, robots, seed):
         self.env = WalkEnv(robots, True, seed, ground=ground)
-        self.policy = torch.jit.load(policy, map_location=self.env.device).eval()
+        self.policy = network(policy, self.env.device)
         self.ground, self.robots = ground, robots
         n, device = robots, self.env.device
         self.origin = torch.zeros(n, 2, device=device)

@@ -21,9 +21,6 @@ packages = ["sure_footed"]
 [tool.setuptools.package-data]
 sure_footed = ["go2/*"]
 
-[tool.pytest.ini_options]
-filterwarnings = ["ignore:.torch.jit:FutureWarning"]
-
 [tool.ruff]
 line-length = 99
 

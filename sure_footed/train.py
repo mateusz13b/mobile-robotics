@@ -11,18 +11,19 @@ from pathlib import Path
 from rsl_rl.runners import OnPolicyRunner
 
 from .env import WalkEnv
+from .policy import LAYERS, save_network
 
 
 def settings():
     """PPO with the usual numbers for walking robots."""
-    network = {'class_name': 'MLPModel', 'hidden_dims': [512, 256, 128], 'activation': 'elu'}
+    shape = {'class_name': 'MLPModel', 'hidden_dims': list(LAYERS), 'activation': 'elu'}
     return {
         'num_steps_per_env': 24,
         'save_interval': 100,
         'obs_groups': {'actor': ['policy'], 'critic': ['critic']},
-        'actor': {**network, 'distribution_cfg': {'class_name': 'GaussianDistribution',
+        'actor': {**shape, 'distribution_cfg': {'class_name': 'GaussianDistribution',
                                                   'init_std': 1.0}},
-        'critic': dict(network),
+        'critic': dict(shape),
         'algorithm': {
             'class_name': 'PPO', 'num_learning_epochs': 5, 'num_mini_batches': 4,
             'clip_param': 0.2, 'gamma': 0.99, 'lam': 0.95, 'value_loss_coef': 1.0,
@@ -49,7 +50,8 @@ def main():
         runner.load(options.start)
         runner.current_learning_iteration = None  # count from zero again
     runner.learn(options.iterations, init_at_random_ep_len=True)
-    runner.export_policy_to_jit(str(options.folder), 'policy.pt')
+    save_network(options.folder / f'model_{options.iterations - 1}.pt',
+                 options.folder / 'policy.pt')
 
 
 if __name__ == '__main__':
