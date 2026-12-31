@@ -45,4 +45,4 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e .[dev,train]
-      - run: pytest tests/test_env.py
+      - run: pytest tests/test_env.py tests/test_planner.py tests/test_walking.py

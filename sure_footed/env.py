@@ -61,7 +61,7 @@ def observe(speed, turning, gravity, command, position, velocity, action, scan):
 class WalkEnv(VecEnv):
     """Robots that learn to follow a wanted speed."""
 
-    def __init__(self, robots, rough, seed=0, device='cuda:0'):
+    def __init__(self, robots, rough, seed=0, device='cuda:0', ground=None):
         self.num_envs, self.num_actions, self.device = robots, 12, device
         self.max_episode_length = 1000  # decisions, 20 s
         self.cfg = {'robots': robots, 'rough': rough, 'seed': seed, 'rewards': REWARDS}
@@ -69,7 +69,11 @@ class WalkEnv(VecEnv):
         self.dt = TIME_STEP * STEPS_PER_DECISION
         torch.manual_seed(seed)
 
-        if rough:
+        # Only walking, on a given ground: no rewards, noise, pushes or new starts.
+        self.learning = ground is None
+        if ground is not None:
+            self.ground, middles = ground, [[[0, 0]]]
+        elif rough:
             self.ground, middles = training_grounds(seed)
         else:
             self.ground, middles = flat(30), [[[0, 0]]]
@@ -196,7 +200,7 @@ class WalkEnv(VecEnv):
                 - (self.qpos[:, 2:3] - STANDING_HEIGHT))
         exact = {'speed': speed, 'turning': turning, 'gravity': gravity, 'position': position,
                  'velocity': velocity, 'scan': scan}
-        noisy = {name: value + NOISE[name] * self._uniform(*value.shape)
+        noisy = {name: value + self.learning * NOISE[name] * self._uniform(*value.shape)
                  for name, value in exact.items()}
         return TensorDict(
             {'policy': observe(command=self.command, action=self.action, **noisy),
@@ -237,6 +241,9 @@ class WalkEnv(VecEnv):
         gravity = to_body(quaternion, self._tensor([[0, 0, -1]]).expand(self.num_envs, 3))
         clearance = self.qpos[:, 2] - self._height(self.qpos[:, :2])
         fallen = broken | (gravity[:, 2] > -0.5) | (clearance < 0.12)
+        if not self.learning:
+            self.action = actions
+            return self.get_observations(), work * self.dt, fallen, {}
 
         moving = self.command.norm(dim=1) > 0.1
         away = self.qpos[:, 7:] - self.standing

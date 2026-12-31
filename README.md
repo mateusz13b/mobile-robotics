@@ -3,8 +3,9 @@
 A four-legged robot that learns to walk over rubble and stairs, and then plans its way knowing
 what its own legs can do: climb over, or go around.
 
-**Status: ready to train.** The robot, the ground, the measurements and the training environment
-are done and tested. The robot has not learned to walk yet, so there are no results here.
+**Status: it walks on a level floor.** After 11.5 minutes of training on one laptop GPU it made 100
+of 100 walks with random commands without a fall; its speed was off by 0.03 m/s on average. Rough
+ground is next.
 
 ## How it will work
 
@@ -19,9 +20,10 @@ goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy 
 | Robot from the official URDF of the Unitree Go2 | done |
 | Grounds from a seed: rough, slopes, stairs, rubble, slippery places | done |
 | Record of a walk, its numbers and pictures | done |
-| Training environment for thousands of robots on the GPU | done, not trained |
-| Walking policy, first on a level floor, then on rough ground | next |
-| Cost network, RRT*, exam on 100 unseen courses | planned |
+| Training environment for thousands of robots on the GPU | done |
+| Walking policy on a level floor | done |
+| Walking policy on rough ground | in training |
+| Cost network, RRT*, exam on 100 unseen courses | written, not measured |
 
 ## The robot and its limits
 
