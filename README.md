@@ -1,10 +1,75 @@
-# Mobile robotics
+# Sure-Footed
 
-Autonomous mobile robots in simulation. Every project has a branch of its own.
+A four-legged robot that learns to walk over rubble and stairs, and then plans its way knowing
+what its own legs can do: climb over, or go around.
 
-| Project | What makes it different | Technologies |
+**Status: it walks on a level floor.** After 11.5 minutes of training on one laptop GPU it made 100
+of 100 walks with random commands without a fall; its speed was off by 0.03 m/s on average. Rough
+ground is next.
+
+## How it will work
+
+```
+goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy -> 12 motors
+              ^                                                                       |
+     cost network  <------ training walks: time, energy, falls  <---------------------+
+```
+
+| Part | State |
+| --- | --- |
+| Robot from the official URDF of the Unitree Go2 | done |
+| Grounds from a seed: rough, slopes, stairs, rubble, slippery places | done |
+| Record of a walk, its numbers and pictures | done |
+| Training environment for thousands of robots on the GPU | done |
+| Walking policy on a level floor | done |
+| Walking policy on rough ground | in training |
+| Cost network, RRT*, exam on 100 unseen courses | written, not measured |
+
+## The robot and its limits
+
+The URDF is the only source of the robot; `model.py` turns it into a MuJoCo model, and a test
+compares mass, joints and limits. The motors keep the limits of the real robot:
+
+| Joint | Torque up to | Speed up to |
 | --- | --- | --- |
-| [Blackout Racer](https://github.com/mateusz13b/mobile-robotics/tree/blackout-racer) | **Speed without a map.** It sees an unknown track for the first time, decides 20 times a second from one lidar scan and races at 3 m/s. A safety gate stops any driver, human or autopilot, before a crash. 20 of 20 unseen tracks without a touch. | C++17, ROS 2 Jazzy, Gazebo Harmonic, gap following, lidar |
-| [Kidnapped Robot](https://github.com/mateusz13b/mobile-robotics/tree/kidnapped-robot) | **Knowing where it is.** Carried to another place, it notices by itself that its position is wrong and finds itself again, even among rooms that look the same. 100 of 100 kidnappings solved; AMCL, the standard of Nav2, solved 37. | C++17, ROS 2 Jazzy, Gazebo Harmonic, particle filter, SLAM Toolbox, Nav2 |
-| [Autonomous Cleaner](https://github.com/mateusz13b/mobile-robotics/tree/cleanup-robot) | **A whole job from start to end.** It decides what to fetch next, plans the way, fills its container, unloads at the station and can be interrupted by hand at any moment. 20 of 20 furnished houses cleaned completely. | Python, ROS 2 Humble, RViz, A\*, path following, state machine, URDF |
-| [Polite Courier](https://github.com/mateusz13b/mobile-robotics/tree/polite-courier) | **Living among people.** It delivers parcels in a hospital, sees people by lidar, keeps right, gives way and is careful at blind corners, through plugins of its own for Nav2. In 100 deliveries people had to stop 44 times; with the controllers of Nav2 76 and 91 times. | C++17, ROS 2 Jazzy, Nav2 plugins, Gazebo Harmonic, Kalman filter, lidar, animated people |
+| Hip, thigh | 23.7 N·m | 30.1 rad/s |
+| Calf | 45.43 N·m | 15.7 rad/s |
+
+- The faster a motor turns, the less it can push; at its top speed it cannot push at all. The URDF
+  gives only the two ends, so the straight line between them is an **assumption**.
+- A hard landing can still turn a joint faster than its motor could. Such moments are counted.
+- The URDF gives no limit of acceleration, so none is drawn.
+- Rotor inertia and joint friction are not in the URDF; they come from the Go2 of
+  [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/unitree_go2).
+- The robot does not collide with itself.
+
+## What is measured
+
+Separate pictures of torque, speed and acceleration for each of the 12 motors, of the force under
+each foot, of torque against speed, of power and of the effective torque, which stands for heating.
+The energy is mechanical work only; losses in the windings are not known from the URDF.
+
+## Try it
+
+Python 3.12. The tests of the robot and the ground need no GPU.
+
+```bash
+pip install -e .[dev]
+pytest
+python -m sure_footed.report results/stand   # numbers and pictures of a standing robot
+```
+
+Training needs an NVIDIA card (developed on 8 GB, in WSL 2):
+
+```bash
+pip install -e .[train]
+python -m sure_footed.train logs/flat --iterations 500
+```
+
+## Credits
+
+Unitree Go2 description: Unitree Robotics, BSD 3-Clause, see `sure_footed/go2`. Physics:
+[MuJoCo](https://github.com/google-deepmind/mujoco) and
+[MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp). Learning: PPO of
+[rsl_rl](https://github.com/leggedrobotics/rsl_rl). The rewards follow common practice, among
+others the Go1 of [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground).
