@@ -9,7 +9,40 @@ what its own legs can do: climb over, or go around.
 hand-made rules make a long detour, the learned cost knows that the robot can cross the slippery
 ridge. Four times as fast as life.*
 
-**Status: everything is trained, tuned and frozen; the exam on 100 closed courses is next.**
+## The exam
+
+100 courses that nobody had seen, run once on commit `8fda9c1` with everything frozen. All planners
+share the RRT*, the smoothing and the walking policy; only the cost of a metre differs.
+
+| Planner | Arrived | Stuck | Fallen |
+| --- | --- | --- | --- |
+| Shortest way | 29 | 68 | 3 |
+| Hand-made rules: length, steps, slopes, slippery places | 97 | 3 | 0 |
+| **Learned cost** | **98** | 2 | 0 |
+
+| Learned cost against hand-made rules, where both arrived | Energy | Time |
+| --- | --- | --- |
+| Each with its best settings (95 courses) | 0 % (95 %: -2 to +1) | **-11 %** (-14 to -9) |
+| Both at 0.6 m/s, so that only the way differs (96 courses) | **-5 %** (-7 to -4) | **-7 %** (-9 to -6) |
+
+What it says:
+
+- Knowing the ground matters most: the shortest way arrives 29 times, both others almost always.
+- The learned cost does **not** arrive more often than good hand-made rules; 98 against 97 is
+  chance.
+- Its ways are shorter, because it knows what the robot can climb: it is faster for the same energy,
+  and at the same speed it needs a little less of both.
+
+| Goal set before the measurements | Result |
+| --- | --- |
+| Level floor: 100 of 100 walks, speed off by up to 0.15 m/s | first policy 100 of 100; the frozen one 99, speed off by 0.05 m/s: **missed by one fall** |
+| Medium ground: at least 90 % | 100 of 100 |
+| Exam: at least 90 of 100 | 98 |
+| Arrives more often than the shortest way | 98 against 29 |
+| Not less often than hand-made rules, with 10 % less energy | 98 against 97, but the same energy: **missed** |
+| Motors: torque within the limit, above 90 % of it less than 5 % of the time, joints too fast less than 0.1 % | 0.002 % and 0.001 % |
+
+Every walk is in [`docs/exam`](docs/exam).
 
 ## Learning to walk
 
@@ -24,7 +57,7 @@ robot gets better.
 | Ten seconds of random commands on a level floor | 399 of 400, the one fall while walking backwards |
 | Speed on the level floor | off by 0.05 m/s on average |
 
-## How it will work
+## How it works
 
 ```
 goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy -> 12 motors
@@ -42,7 +75,7 @@ goal -> RRT* on the learned cost -> smoothing -> wanted speed -> walking policy 
 | Walking policy on rough ground | done |
 | Cost network | done |
 | RRT*, smoothing, three planners | done, settings frozen |
-| Exam on 100 unseen courses | next |
+| Exam on 100 unseen courses | done |
 
 ## The robot and its limits
 
@@ -79,7 +112,7 @@ fitted to the same walks:
 
 All use the same RRT*, smoothing and walking policy; only the cost of a metre differs. Every
 setting was chosen here by one rule: the most arrivals, among equals the least energy. The exam
-courses 5000-5099 are still closed.
+courses stayed closed until then.
 
 | Planner | Arrived |
 | --- | --- |

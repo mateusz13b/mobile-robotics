@@ -1,0 +1,108 @@
+{
+  "shortest": {
+    "arrived": 29,
+    "fallen": 3,
+    "stuck": 68,
+    "greatest_load": 1.0,
+    "share_above_90_load": 0.00022234952597326112,
+    "share_above_speed_limit": 0.00022449146947384777
+  },
+  "by_hand": {
+    "arrived": 97,
+    "fallen": 0,
+    "stuck": 3,
+    "greatest_load": 0.9451587662887123,
+    "share_above_90_load": 1.948330239309967e-06,
+    "share_above_speed_limit": 8.794694348327566e-06
+  },
+  "learned": {
+    "arrived": 98,
+    "fallen": 0,
+    "stuck": 2,
+    "greatest_load": 1.0,
+    "share_above_90_load": 1.7795511593008772e-05,
+    "share_above_speed_limit": 1.3462272833269929e-05
+  },
+  "by_hand at 0.6": {
+    "arrived": 98,
+    "fallen": 0,
+    "stuck": 2,
+    "greatest_load": 0.9257658811477874,
+    "share_above_90_load": 2.791872189153495e-06,
+    "share_above_speed_limit": 3.354036626780812e-06
+  },
+  "learned at 0.6": {
+    "arrived": 97,
+    "fallen": 1,
+    "stuck": 2,
+    "greatest_load": 1.0,
+    "share_above_90_load": 1.8066590695919796e-05,
+    "share_above_speed_limit": 2.3926857308992054e-05
+  },
+  "learned against shortest": {
+    "arrives_more_often": 0.69,
+    "interval": [
+      0.6,
+      0.78
+    ],
+    "both_arrived": 29,
+    "energy_J": {
+      "change": -0.32933238505493434,
+      "interval": [
+        -0.362,
+        -0.296
+      ]
+    },
+    "time_s": {
+      "change": 1.0884199412838145,
+      "interval": [
+        1.0,
+        1.181
+      ]
+    }
+  },
+  "learned against by_hand": {
+    "arrives_more_often": 0.01,
+    "interval": [
+      -0.03,
+      0.05
+    ],
+    "both_arrived": 95,
+    "energy_J": {
+      "change": -0.0020595048695133803,
+      "interval": [
+        -0.017,
+        0.013
+      ]
+    },
+    "time_s": {
+      "change": -0.11144406758724766,
+      "interval": [
+        -0.135,
+        -0.09
+      ]
+    }
+  },
+  "learned at 0.6 against by_hand at 0.6": {
+    "arrives_more_often": -0.01,
+    "interval": [
+      -0.04,
+      0.02
+    ],
+    "both_arrived": 96,
+    "energy_J": {
+      "change": -0.053503430094134566,
+      "interval": [
+        -0.068,
+        -0.04
+      ]
+    },
+    "time_s": {
+      "change": -0.07410172722578875,
+      "interval": [
+        -0.093,
+        -0.055
+      ]
+    }
+  }
+}
