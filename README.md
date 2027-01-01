@@ -1,5 +1,13 @@
 # Mobile robotics
 
+<p align="center">
+  <img alt="C++17" src="https://img.shields.io/badge/C++-17-8aadf4?style=for-the-badge&labelColor=363a4f&logo=cplusplus&logoColor=white">
+  <img alt="Python 3" src="https://img.shields.io/badge/Python-3-a6da95?style=for-the-badge&labelColor=363a4f&logo=python&logoColor=white">
+  <img alt="ROS 2 Jazzy and Humble" src="https://img.shields.io/badge/ROS_2-Jazzy_|_Humble-b7bdf8?style=for-the-badge&labelColor=363a4f&logo=ros&logoColor=white">
+  <img alt="PyTorch reinforcement learning" src="https://img.shields.io/badge/PyTorch-RL-f5a97f?style=for-the-badge&labelColor=363a4f&logo=pytorch&logoColor=white">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/mateusz13b/mobile-robotics?style=for-the-badge&labelColor=363a4f&color=c6a0f6"></a>
+</p>
+
 Autonomous mobile robots in simulation. Every project has a branch of its own.
 
 | Project | What makes it different | Technologies |
